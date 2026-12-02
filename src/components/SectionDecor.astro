@@ -1,0 +1,67 @@
+---
+/**
+ * Adornos de fondo para las secciones (los mismos motivos que la portada: estrellas de 4 puntas, damero y arcos).
+ * Van en la mitad derecha, que en escritorio queda vacía; en pantallas estrechas se ocultan.
+ */
+interface Props {
+  variant: "about" | "work" | "contact";
+}
+const { variant } = Astro.props;
+
+/** Estrella de 4 puntas centrada en (cx, cy) */
+const star = (cx: number, cy: number, r: number) => {
+  const k = 0.16;
+  return `M${cx} ${cy - r} L${cx + r * k} ${cy - r * k} L${cx + r} ${cy} L${cx + r * k} ${cy + r * k} L${cx} ${cy + r} L${cx - r * k} ${cy + r * k} L${cx - r} ${cy} L${cx - r * k} ${cy - r * k}Z`;
+};
+/** Damero: celdas llenas donde (i + j) es par */
+const checker = (x: number, y: number, cols: number, rows: number, size: number) => {
+  const cells: { x: number; y: number }[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if ((i + j) % 2 === 0) cells.push({ x: x + i * size, y: y + j * size });
+  return cells.map((c) => ({ ...c, size }));
+};
+
+// Lienzo de 600 x 600 anclado arriba a la derecha de la sección
+const layouts = {
+  about: { stars: [star(430, 150, 46), star(540, 300, 20)], cells: checker(470, 420, 4, 3, 22), arcs: ["M600 40 A260 260 0 0 0 340 300"] },
+  work: { stars: [star(500, 110, 34), star(410, 190, 14)], cells: checker(520, 230, 3, 3, 20), arcs: [] },
+  contact: { stars: [star(120, 120, 30), star(40, 250, 14)], cells: [], arcs: ["M0 420 A300 300 0 0 1 300 120"] },
+} as const;
+const d = layouts[variant];
+---
+
+<svg class={`sdecor sdecor--${variant}`} viewBox="0 0 600 600" aria-hidden="true">
+  {d.arcs.map((a) => <path class="sdecor__arc" d={a} />)}
+  {d.stars.map((s) => <path class="sdecor__fill" d={s} />)}
+  {d.cells.map((c) => <rect class="sdecor__fill sdecor__cell" x={c.x} y={c.y} width={c.size} height={c.size} />)}
+</svg>
+
+<style>
+  .sdecor {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(600px, 45%);
+    aspect-ratio: 1;
+    z-index: -1; /* por detrás del contenido (la sección aísla su apilamiento) */
+    pointer-events: none;
+    overflow: visible;
+  }
+  .sdecor__fill {
+    fill: var(--accent);
+  }
+  .sdecor__cell {
+    opacity: 0.85;
+  }
+  .sdecor__arc {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    opacity: 0.85;
+    vector-effect: non-scaling-stroke;
+  }
+  @media (max-width: 900px) {
+    .sdecor {
+      display: none;
+    }
+  }
+</style>

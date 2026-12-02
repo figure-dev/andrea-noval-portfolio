@@ -1,0 +1,98 @@
+---
+import SectionDecor from "./SectionDecor.astro";
+
+// ✏️ Tu email es el protagonista de la sección; el resto de enlaces van debajo.
+const email = "novalandrea20@gmail.com";
+const links = [
+  { label: "GitHub", href: "https://github.com/figure-dev" },
+  { label: "LinkedIn", href: "https://www.linkedin.com/in/andrea-noval-980ba826b/" },
+];
+const avatar = `${import.meta.env.BASE_URL}avatar-static.webp`.replace(/\/{2,}/g, "/");
+---
+
+<section class="section contact" id="contact">
+  <SectionDecor variant="contact" />
+  <h2 class="section__title reveal">Hablemos</h2>
+  <p class="reveal">¿Un proyecto, una idea, una colaboración? Escríbeme.</p>
+
+  <a class="mail reveal" href={`mailto:${email}`}>
+    <span class="mail__prompt" aria-hidden="true">$ mail</span>
+    <span class="mail__addr">{email}</span>
+  </a>
+
+  <ul class="links reveal">
+    {links.map((l) => <li><a href={l.href} rel="noopener">[ {l.label} ↗ ]</a></li>)}
+  </ul>
+  <footer class="footer reveal">© {new Date().getFullYear()} Andrea Noval · hecho con Astro + TypeScript</footer>
+
+  <!-- El avatar, de reojo hacia el email (imagen fija: la genera scripts/make_avatar_layers.mjs) -->
+  <img class="contact__avatar" src={avatar} alt="" width="640" height="678" loading="lazy" decoding="async" />
+</section>
+
+<style>
+  .contact {
+    overflow: hidden; /* el avatar se apoya en el borde inferior */
+  }
+  .mail {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2em 0.7em;
+    margin-top: 2.2rem;
+    font-size: clamp(1.05rem, 2.7vw, 2.3rem);
+    line-height: 1.3;
+    color: var(--bone);
+  }
+  .mail__prompt {
+    color: var(--accent);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .mail__addr {
+    overflow-wrap: anywhere;
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 0.1em;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .mail:hover .mail__addr {
+    color: var(--lav);
+    border-color: var(--lav);
+  }
+  .links {
+    list-style: none;
+    padding: 0;
+    margin: 2rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.9rem;
+  }
+  .links a {
+    transition: color 0.2s;
+  }
+  .links a:hover {
+    color: var(--accent);
+  }
+  .footer {
+    margin-top: 6rem;
+    font-size: 0.75rem;
+    color: var(--bone-dim);
+  }
+  .contact__avatar {
+    position: absolute;
+    right: clamp(1rem, 6vw, 6rem);
+    bottom: 0;
+    z-index: -1;
+    width: clamp(260px, 30vw, 430px);
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+  @media (max-width: 900px) {
+    .contact__avatar {
+      display: none;
+    }
+  }
+</style>

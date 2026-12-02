@@ -1,0 +1,587 @@
+---
+import { CANVAS, angry, backLayers, eyes, frontLayers, head } from "../config/layers";
+
+const base = import.meta.env.BASE_URL;
+const url = (src: string) => `${base}${src}`.replace(/\/{2,}/g, "/");
+
+/** Polígono en px de lienzo → clip-path en % (así escala con el stage). */
+const toClip = (pts: readonly (readonly [number, number])[]) =>
+  "polygon(" + pts.map(([x, y]) => `${((x / CANVAS.w) * 100).toFixed(3)}% ${((y / CANVAS.h) * 100).toFixed(3)}%`).join(", ") + ")";
+
+const pct = (v: number, total: number) => `${((v / total) * 100).toFixed(2)}%`;
+const hitStyle = `left: ${pct(angry.hit.x, CANVAS.w)}; top: ${pct(angry.hit.y, CANVAS.h)}; width: ${pct(angry.hit.w, CANVAS.w)}; height: ${pct(angry.hit.h, CANVAS.h)};`;
+
+const hintStyle = `right: ${pct(angry.hint.right, CANVAS.w)}; top: ${pct(angry.hint.y, CANVAS.h)};`;
+
+const pivot = `${((head.pivot[0] / CANVAS.w) * 100).toFixed(2)}% ${((head.pivot[1] / CANVAS.h) * 100).toFixed(2)}%`;
+
+/** Estrella de 4 puntas centrada en (cx, cy) con radios rx / ry (coordenadas del lienzo 1672x941) */
+const star = (cx: number, cy: number, rx: number, ry = rx) => {
+  const k = 0.16;
+  return `M${cx} ${cy - ry} L${cx + rx * k} ${cy - ry * k} L${cx + rx} ${cy} L${cx + rx * k} ${cy + ry * k} L${cx} ${cy + ry} L${cx - rx * k} ${cy + ry * k} L${cx - rx} ${cy} L${cx - rx * k} ${cy - ry * k}Z`;
+};
+const stars = [star(711, 260, 32), star(1566, 310, 40, 46), star(712, 717, 30)];
+
+/** Tablero de ajedrez pixelado: celdas llenas donde (i + j) es par */
+const checker = (x: number, y: number, cols: number, rows: number, size: number) => {
+  const cells: { x: number; y: number }[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if ((i + j) % 2 === 0) cells.push({ x: x + i * size, y: y + j * size });
+  return { cells, size };
+};
+const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
+
+---
+
+<section class="hero" id="top" data-hero style={`--canvas-ratio: ${CANVAS.w} / ${CANVAS.h};`}>
+  <!-- Decoración de fondo (mismas coordenadas que la ilustración, se mueve a distinta velocidad) -->
+  <div class="hero__decor" aria-hidden="true">
+    <svg class="decor-layer" data-float="0.6" viewBox="0 0 1672 941" preserveAspectRatio="xMaxYMax slice"><path class="arc" d="M580 0 A290 290 0 0 0 800 183" /></svg>
+    <svg class="decor-layer" data-float="0.8" viewBox="0 0 1672 941" preserveAspectRatio="xMaxYMax slice"><path class="arc" d="M418 941 A272 272 0 0 1 680 742" /></svg>
+    <svg class="decor-layer" data-float="2" viewBox="0 0 1672 941" preserveAspectRatio="xMaxYMax slice">
+      {stars.map((d) => <path class="star" d={d} />)}
+    </svg>
+    <svg class="decor-layer" viewBox="0 0 1672 941" preserveAspectRatio="xMaxYMax slice">
+      {checkers.map((c) => c.cells.map((q) => <rect class="cell" x={q.x} y={q.y} width={c.size} height={c.size} />))}
+    </svg>
+  </div>
+
+  <!-- ESCENARIO: aquí viven las capas del personaje -->
+  <div class="stage" data-stage>
+    {
+      backLayers.map((l) => (
+        <img
+          class="layer"
+          src={url(l.src)}
+          alt=""
+          draggable="false"
+          fetchpriority="high"
+          data-layer={l.id}
+          data-shift
+          data-shift-x={l.shift[0]}
+          data-shift-y={l.shift[1]}
+          width={CANVAS.w}
+          height={CANVAS.h}
+        />
+      ))
+    }
+
+    <div class="head" data-head style={`transform-origin: ${pivot};`}>
+      <img class="layer head__calm" src={url(head.src)} alt="Retrato ilustrado de Andrea Noval" draggable="false" fetchpriority="high" width={CANVAS.w} height={CANVAS.h} />
+      <!-- Misma cabeza con la cara enfadada (oculta hasta que se hace clic en el avatar) -->
+      <img class="layer head__angry" src={url(head.angrySrc)} alt="" draggable="false" width={CANVAS.w} height={CANVAS.h} />
+      <!-- Iris: se mueven dentro del párpado (clip-path) sobre el blanco del ojo de la cabeza -->
+      {
+        eyes.map((e) => (
+          <div class="eye" style={`clip-path: ${toClip(e.lid)}; -webkit-clip-path: ${toClip(e.lid)};`}>
+            <img
+              class="layer iris"
+              src={url(e.src)}
+              alt=""
+              draggable="false"
+              data-iris
+              data-range-min={e.range[0]}
+              data-range-max={e.range[1]}
+              data-travel-y={e.travelY}
+              data-slope={e.slope}
+              width={CANVAS.w}
+              height={CANVAS.h}
+            />
+          </div>
+        ))
+      }
+    </div>
+
+    {
+      frontLayers.map((l) => (
+        <img
+          class="layer"
+          src={url(l.src)}
+          alt=""
+          draggable="false"
+          data-shift
+          data-shift-x={l.shift[0]}
+          data-shift-y={l.shift[1]}
+          width={CANVAS.w}
+          height={CANVAS.h}
+        />
+      ))
+    }
+    <button class="avatar-hit" type="button" data-avatar-hit data-duration={angry.duration} style={hitStyle} aria-label="Molestar al avatar"></button>
+    <!-- Pista (psicología inversa) para que la gente haga clic en el avatar -->
+    <p class="poke" style={hintStyle} aria-hidden="true">
+      <span class="poke__calm"><span class="poke__desk">← // no tocar </span><span class="poke__mob">// no tocar ↘</span></span>
+      <span class="poke__angry">// te avisé.</span>
+    </p>
+  </div>
+
+  <!-- Cabecera: solo el logo (sin menú ni línea, para que la portada quede limpia) -->
+  <header class="hero__nav">
+    <a class="logo" href="#top" aria-label="Inicio">&gt;<span class="logo__cursor">_</span></a>
+  </header>
+
+  <!-- Texto principal -->
+  <div class="hero__copy">
+    <div class="name-wrap">
+      <svg class="orbit" data-float="0.5" viewBox="0 0 700 340" aria-hidden="true" preserveAspectRatio="none">
+        <ellipse class="orbit__b" cx="330" cy="205" rx="300" ry="62" transform="rotate(-12 330 205)" />
+        <ellipse cx="350" cy="170" rx="335" ry="95" transform="rotate(-11 350 170)" />
+      </svg>
+      <h1 class="name"><span>Andrea</span><span>Noval</span></h1>
+    </div>
+
+    <p class="tagline" aria-label="developing things or being developed by 'em">
+      <span class="tagline__line" style="--n: 17">developing things</span>
+      <!-- --n = nº de caracteres de la línea (26): si se queda corto, el ancho final recorta el cursor "_" -->
+      <span class="tagline__line tagline__line--2" style="--n: 26">or being developed by ’em.<span class="tagline__cursor">_</span></span>
+    </p>
+  </div>
+
+
+  <a class="hero__cta" href="#about">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+    Scroll to explore
+  </a>
+
+  <div class="hud" data-hud hidden></div>
+</section>
+
+<script>
+  import { initHeroParallax } from "../scripts/hero-parallax";
+
+  const root = document.querySelector<HTMLElement>("[data-hero]");
+  if (root) {
+    if (location.search.includes("debug")) {
+      root.classList.add("debug");
+      root.querySelector<HTMLElement>("[data-hud]")!.hidden = false;
+    }
+    initHeroParallax(root);
+
+    // Clic en el avatar → se enfada unos segundos
+    const stage = root.querySelector<HTMLElement>("[data-stage]");
+    const hit = root.querySelector<HTMLElement>("[data-avatar-hit]");
+    let calmDown = 0;
+    hit?.addEventListener("click", () => {
+      if (!stage) return;
+      // reinicia la sacudida si ya estaba enfadado
+      stage.classList.remove("is-angry");
+      void stage.offsetWidth;
+      stage.classList.add("is-angry");
+      clearTimeout(calmDown);
+      calmDown = window.setTimeout(() => stage.classList.remove("is-angry"), Number(hit.dataset.duration) || 2600);
+    });
+  }
+</script>
+
+<style>
+  /* ================= Contenedor ================= */
+  .hero {
+    position: relative;
+    height: 100svh;
+    min-height: 620px;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--bg);
+  }
+
+  /* ================= Escenario del personaje ================= */
+  .stage {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    /* Equivale a object-fit: cover para un lienzo 16:9 anclado abajo-derecha */
+    width: max(100vw, calc(100svh * 1672 / 941));
+    aspect-ratio: var(--canvas-ratio);
+    z-index: 1;
+    animation: stage-in 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    will-change: transform;
+  }
+  .head {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    transform-style: preserve-3d;
+  }
+  .eye {
+    position: absolute;
+    inset: 0;
+  }
+  .debug .eye {
+    background: rgba(255, 0, 200, 0.45);
+  }
+  /* Enfado: mientras .stage tiene .is-angry se ve la cabeza enfadada (sigue moviéndose con el ratón) */
+  .head__angry {
+    opacity: 0;
+  }
+  .stage.is-angry .head__angry {
+    opacity: 1;
+  }
+  .stage.is-angry .head__calm {
+    opacity: 0;
+  }
+  .stage.is-angry .head {
+    /* `translate` va aparte de `transform`, así la sacudida no pisa el giro que pone el script */
+    animation: angry-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  .avatar-hit {
+    position: absolute;
+    z-index: 2;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poke {
+    position: absolute;
+    z-index: 2;
+    margin: 0;
+    font-size: clamp(0.8rem, 1.2vw, 1.2rem);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    color: var(--bone);
+    rotate: 6deg;
+    pointer-events: none;
+    animation: poke-bob 2.6s ease-in-out infinite;
+  }
+  .poke__mob {
+    display: none;
+  }
+  .poke__angry {
+    display: none;
+    color: var(--bone);
+  }
+  .stage.is-angry .poke__calm {
+    display: none;
+  }
+  .stage.is-angry .poke__angry {
+    display: inline;
+  }
+  @keyframes poke-bob {
+    50% {
+      translate: 0 -5px;
+    }
+  }
+  .debug .avatar-hit {
+    background: rgba(0, 255, 200, 0.2);
+  }
+  @keyframes angry-shake {
+    10%, 90% { translate: -3px 0; }
+    20%, 80% { translate: 5px 1px; }
+    30%, 50%, 70% { translate: -8px -1px; }
+    40%, 60% { translate: 8px 1px; }
+  }
+
+
+  @keyframes stage-in {
+    from {
+      opacity: 0;
+      transform: translateY(3%) scale(1.02);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* ================= Decoración ================= */
+  .hero__decor {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .decor-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+  }
+  .arc {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    opacity: 0.85;
+  }
+  .star {
+    fill: var(--accent);
+  }
+  .cell {
+    fill: var(--accent);
+    opacity: 0.85;
+  }
+
+  
+  /* ================= Cabecera (logo) ================= */
+  .hero__nav {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.8rem var(--pad) 1.3rem;
+    margin-inline: var(--pad);
+    padding-inline: 0;
+    color: var(--lav);
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .logo {
+    font-weight: 500;
+    font-size: 1.5rem;
+    letter-spacing: 0;
+  }
+  .logo__cursor {
+    animation: blink 1s steps(1) infinite;
+  }
+
+  /* ================= Texto ================= */
+  .hero__copy {
+    position: absolute;
+    z-index: 4;
+    left: clamp(1.25rem, 6vw, 7rem);
+    top: 24svh;
+    pointer-events: none;
+  }
+  .hero__copy > * {
+    pointer-events: auto;
+  }
+  .name-wrap {
+    position: relative;
+    width: max-content;
+  }
+  .orbit {
+    position: absolute;
+    left: -9%;
+    top: -22%;
+    width: 122%;
+    height: 148%;
+    overflow: visible;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .orbit__b {
+    stroke-width: 2 !important;
+    opacity: 0.3;
+  }
+  .orbit ellipse {
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 2200;
+    stroke-dashoffset: 2200;
+    animation: draw 2.2s 0.4s cubic-bezier(0.5, 0, 0.2, 1) forwards;
+  }
+  .name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: clamp(5rem, 11.6vw, 17rem);
+    line-height: 0.84;
+    letter-spacing: -0.005em;
+    color: var(--bone);
+    text-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+  }
+  .name span {
+    display: block;
+    overflow: hidden;
+    padding-right: 0.08em;
+    animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .name span:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .tagline {
+    margin: clamp(1.5rem, 5.5svh, 3.5rem) 0 0 clamp(0.25rem, 1.5vw, 1.5rem);
+    font-size: clamp(0.95rem, 1.55vw, 1.6rem);
+    line-height: 1.5;
+    color: var(--bone);
+    opacity: 0.92;
+  }
+  .tagline__line {
+    display: block;
+    width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    animation: type 1.1s 1s steps(var(--n)) forwards;
+  }
+  .tagline__line--2 {
+    animation-delay: 2.2s;
+    animation-duration: 1.5s;
+  }
+  .tagline__cursor {
+    display: inline-block;
+    animation: blink 1s steps(1) infinite;
+    margin-left: 0.6ch;
+  }
+
+  /* ================= Tags + CTA ================= */
+  .hero__cta {
+    position: absolute;
+    z-index: 4;
+    left: clamp(1.25rem, 6vw, 7rem);
+    bottom: 9svh;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.6rem;
+    padding: 1rem 2.4rem 1rem 2rem;
+    border: 1px solid var(--accent);
+    color: var(--lav);
+    font-size: 0.82rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    background: rgba(18, 17, 22, 0.55);
+    backdrop-filter: blur(4px);
+    transition: border-color 0.25s, background 0.25s;
+  }
+  .hero__cta svg {
+    width: 1.6rem;
+    height: 1.6rem;
+    transition: transform 0.25s;
+  }
+  .hero__cta:hover {
+    border-color: var(--accent);
+    background: rgba(111, 107, 181, 0.18);
+  }
+  .hero__cta:hover svg {
+    transform: translateY(4px);
+  }
+
+  .hud {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 20;
+    padding: 0.4rem 0.7rem;
+    background: #000c;
+    font-size: 0.7rem;
+    color: #7fffd4;
+  }
+
+  /* ================= Animaciones ================= */
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes type {
+    to {
+      /* +2ch: hueco para el cursor "_" de la última línea (0.6ch de margen + 1ch + holgura) */
+      width: calc(var(--n) * 1ch + 2ch);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(105%) skewY(4deg);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  /* ================= Móvil / vertical ================= */
+  @media (max-aspect-ratio: 1/1), (max-width: 760px) {
+    .hero {
+      /* Alto del escenario: lo que queda bajo el nombre y el lema (para que la cabeza no los tape), sin pasar de
+         ~112vw (cabeza casi a todo el ancho). El ancho sale de la proporción del lienzo. */
+      --stage-h: min(112vw, calc(100svh - 13svh - min(46vw, 17rem) - 6.5rem));
+      --stage-w: calc(var(--stage-h) * 1672 / 941);
+    }
+    .stage {
+      width: var(--stage-w);
+      right: auto;
+      left: 50%;
+      margin-left: calc(var(--stage-w) * -0.7); /* centra la cara (≈70% del lienzo) en pantalla */
+      animation-name: stage-in-mobile;
+    }
+    .hero__copy {
+      top: 13svh;
+    }
+    .name {
+      font-size: clamp(4.2rem, 23vw, 9rem);
+    }
+    /* El botón de scroll, más discreto y pegado abajo, sobre la camiseta */
+    .hero__cta {
+      bottom: 2.5svh;
+      gap: 1rem;
+      padding: 0.7rem 1.4rem 0.7rem 1.1rem;
+      font-size: 0.72rem;
+    }
+    .hero__cta svg {
+      width: 1.2rem;
+      height: 1.2rem;
+    }
+    /* El cartelito, en el hueco de arriba a la izquierda de la cabeza (en móvil el escenario va desplazado) */
+    .poke {
+      left: 46% !important;
+      right: auto !important;
+      top: 2.5% !important;
+      rotate: -7deg;
+    }
+    .poke__desk {
+      display: none;
+    }
+    .poke__mob {
+      display: inline;
+    }
+    /* En móviles bajitos no hay sitio: el botón taparía la cara, y el scroll ya es evidente */
+    @media (max-height: 700px) {
+      .hero__cta {
+        display: none;
+      }
+    }
+    @keyframes stage-in-mobile {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stage,
+    .stage.is-angry .head,
+    .poke,
+    .name span,
+    .orbit ellipse,
+    .tagline__line {
+      animation: none;
+    }
+    .orbit ellipse {
+      stroke-dashoffset: 0;
+    }
+    .tagline__line {
+      width: auto;
+    }
+    .logo__cursor,
+    .tagline__cursor {
+      animation: none;
+    }
+  }
+</style>

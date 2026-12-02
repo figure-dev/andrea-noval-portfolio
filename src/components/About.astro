@@ -1,0 +1,195 @@
+---
+import SectionDecor from "./SectionDecor.astro";
+
+// ✏️ Edita aquí tus comandos y sus salidas. Cada "step" se teclea y luego aparece su salida.
+const steps = [
+  { cmd: "whoami", out: ["andrea noval", "full stack developer · it support"] },
+  {
+    cmd: "cat about.txt",
+    out: [
+      "desarrollo cosas de principio a fin: del frontend a los servidores que las sostienen.",
+      "me muevo bien en linux, automatizo lo que se repite y tengo debilidad por el diseño de UI.",
+    ],
+  },
+  // "tags" se pinta como etiquetas entre corchetes en vez de como texto corrido
+  { cmd: "ls ~/skills", out: [], tags: ["symfony", "laravel", "typescript", "node", "astro", "react", "postgres", "linux", "docker"] },
+];
+---
+
+<section class="section" id="about">
+  <SectionDecor variant="about" />
+  <h2 class="section__title reveal">Sobre mí</h2>
+
+  <div class="term reveal" data-term>
+    <div class="term__bar" aria-hidden="true">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="term__title">figure@portfolio: ~</span>
+    </div>
+    <div class="term__body">
+      {
+        steps.map((s) => (
+          <div class="step">
+            <p class="cmd">
+              <span class="prompt">$</span> <span class="cmd__text" data-text={s.cmd}>{s.cmd}</span>
+            </p>
+            {s.out.map((o) => (
+              <p class="out">{o}</p>
+            ))}
+            {s.tags && (
+              <p class="out out--tags">
+                <span class="chips">{s.tags.map((t) => <span class="chip">{t}</span>)}</span>
+              </p>
+            )}
+          </div>
+        ))
+      }
+      <p class="cmd cmd--live"><span class="prompt">$</span> <span class="caret">_</span></p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const term = document.querySelector<HTMLElement>("[data-term]");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (term && !reduce) {
+    term.classList.add("is-armed"); // oculta pasos y salidas hasta que arranque
+
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const steps = [...term.querySelectorAll<HTMLElement>(".step")];
+
+    const run = async () => {
+      for (const step of steps) {
+        const text = step.querySelector<HTMLElement>(".cmd__text")!;
+        const full = text.dataset.text ?? "";
+        text.textContent = "";
+        step.classList.add("is-on");
+        for (const ch of full) {
+          text.textContent += ch;
+          await wait(45 + Math.random() * 55);
+        }
+        await wait(320);
+        for (const out of step.querySelectorAll<HTMLElement>(".out")) {
+          out.classList.add("show");
+          await wait(220);
+        }
+        await wait(380);
+      }
+      term.classList.add("is-done");
+    };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          io.disconnect();
+          run();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(term);
+  }
+</script>
+
+<style>
+  .term {
+    max-width: 880px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+    box-shadow: 0 0 0 1px rgba(106, 99, 204, 0.12), 0 30px 80px -30px rgba(106, 99, 204, 0.35);
+  }
+  .term__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.75rem;
+    color: var(--bone-dim);
+    letter-spacing: 0.06em;
+  }
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+  }
+  .term__title {
+    margin-left: 0.8rem;
+  }
+  .term__body {
+    padding: clamp(1.2rem, 3vw, 2.2rem);
+    font-size: clamp(0.85rem, 1.25vw, 1.05rem);
+    line-height: 1.7;
+    min-height: 22rem;
+  }
+  .term__body p {
+    margin: 0;
+    max-width: none;
+  }
+  .step {
+    margin-bottom: 1.1rem;
+  }
+  .prompt {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .cmd {
+    color: var(--bone);
+  }
+  .out {
+    color: var(--bone-dim);
+    padding-left: 1.6ch;
+  }
+  .out:first-of-type {
+    color: var(--lav);
+  }
+  .out--tags {
+    padding-top: 0.35rem;
+  }
+  .out--tags .chip {
+    font-size: inherit;
+  }
+  .caret {
+    animation: blink 1s steps(1) infinite;
+    color: var(--lav);
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  /* Estado "armado" (solo con JS): oculto hasta que se teclea */
+  .is-armed .step {
+    display: none;
+  }
+  .is-armed .step.is-on {
+    display: block;
+  }
+  .is-armed .out {
+    display: none;
+  }
+  .is-armed .out.show {
+    display: block;
+    animation: fade 0.35s ease both;
+  }
+  .is-armed .cmd--live {
+    visibility: hidden;
+  }
+  .is-armed.is-done .cmd--live {
+    visibility: visible;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caret {
+      animation: none;
+    }
+  }
+</style>

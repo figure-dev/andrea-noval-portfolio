@@ -1,0 +1,104 @@
+---
+import { projects } from "../data/projects";
+import SectionDecor from "./SectionDecor.astro";
+---
+
+<section class="section" id="work">
+  <SectionDecor variant="work" />
+  <h2 class="section__title reveal">Trabajo</h2>
+  <ul class="projects">
+    {
+      projects.map((p, i) => {
+        // sin enlace público la fila es un bloque normal, no un enlace que no lleva a ningún sitio
+        const Row = p.href ? "a" : "div";
+        return (
+        <li class="reveal">
+          <Row href={p.href} class:list={["project", { "project--link": p.href }]}>
+            <span class="project__n">{String(i + 1).padStart(2, "0")}</span>
+            <span class="project__main">
+              <strong>{p.title}</strong>
+              <em>{p.description}</em>
+              {p.note && <small class="project__private">[ {p.note} ]</small>}
+            </span>
+            <span class="project__stack chips">{p.stack.map((t) => <span class="chip">{t}</span>)}</span>
+            <span class="project__year">{p.year}</span>
+          </Row>
+        </li>
+        );
+      })
+    }
+  </ul>
+</section>
+
+<style>
+  .projects {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .project {
+    display: grid;
+    grid-template-columns: 3rem 1fr minmax(0, 20rem) 4rem;
+    gap: 1.5rem;
+    align-items: baseline;
+    padding: 1.6rem 0;
+    border-top: 1px solid var(--line);
+    transition: padding 0.3s, background 0.3s, color 0.3s;
+  }
+  .projects li:last-child .project {
+    border-bottom: 1px solid var(--line);
+  }
+  .project--link:hover {
+    padding-inline: 1rem;
+    background: rgba(111, 107, 181, 0.12);
+  }
+  .project__stack {
+    align-content: flex-start;
+  }
+  .project__stack .chip {
+    font-size: 0.76rem;
+  }
+  .project__n,
+  .project__year {
+    font-size: 0.8rem;
+    color: var(--bone-dim);
+    letter-spacing: 0.08em;
+  }
+  .project__main strong {
+    display: block;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: clamp(1.8rem, 4vw, 3.2rem);
+    line-height: 1;
+  }
+  .project__main em {
+    display: block;
+    margin-top: 0.4rem;
+    font-style: normal;
+    color: var(--bone-dim);
+    font-size: 0.9rem;
+  }
+  .project__private {
+    display: block;
+    margin-top: 0.7rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .project__year {
+    text-align: right;
+  }
+  @media (max-width: 760px) {
+    .project {
+      grid-template-columns: 2rem 1fr;
+    }
+    .project__stack,
+    .project__year {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
+</style>
