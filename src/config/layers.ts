@@ -127,6 +127,64 @@ export const earrings = {
   ),
 };
 
+/** Mechón de pelo que se dobla (px de lienzo). No es una capa: deforma la imagen de la cabeza a su alrededor. */
+export interface HairStrand {
+  id: string;
+  /** Donde el mechón sale de la melena: ahí no se mueve nada. */
+  root: Point;
+  /** La punta: es lo que más se mueve. */
+  tip: Point;
+  /** Medio ancho de la zona que arrastra consigo. */
+  width: number;
+}
+
+/** Punto de la ilustración original (1254 × 1254) → px de lienzo. Mismos SCALE y PLACE que make_avatar_layers.mjs. */
+const ill = (x: number, y: number): Point => [Math.round((686 + x * 0.71) * 10) / 10, Math.round((50 + y * 0.71) * 10) / 10];
+const strand = (id: string, root: Point, tip: Point, width: number): HairStrand => ({ id, root, tip, width: Math.round(width * 0.71) });
+
+/**
+ * Pelo: las puntas de la melena se balancean cuando la cabeza se mueve (src/scripts/hair-warp.ts). Con `?debug` en
+ * la URL se ve cada mechón dibujado encima (raíz = punto, punta = final de la línea).
+ */
+export const hair = {
+  /** Balanceos por segundo. */
+  frequency: 1.1,
+  /** Cuánto se frena: 0 = no para nunca, 1 = vuelve sin oscilar. */
+  damping: 0.22,
+  /** Empuje al mover la cabeza. */
+  kick: 8,
+  /** Empujón extra cuando haces enfadar al avatar. */
+  poke: 4,
+  /** Cuánto se desplaza la punta como mucho, en proporción a lo largo que es el mechón. */
+  flex: 0.15,
+  /** Vaivén suave permanente, como una brisa (0 = nada; 1 = lo máximo que da de sí el mechón). */
+  breeze: 0.3,
+  /** Coordenadas en px de la ilustración original; `ill` las pasa a lienzo. */
+  strands: [
+    // lado izquierdo de la imagen, de arriba abajo
+    // (la raíz va bien metida en la melena: así se mueve el mechón entero y no solo el reborde de la punta)
+    // (el ancho es grande a propósito: cada mechón arrastra un buen trozo de melena y se apaga muy poco a poco)
+    // l-1 lleva las DOS puntas de encima de la oreja como un solo mechón: por separado, tan juntas y cada una a su
+    // ritmo, se movían una contra otra y quedaba raro.
+    strand("l-1", ill(228, 438), ill(178, 578), 110),
+    strand("t-2", ill(429, 123), ill(311, 48), 110), // (arriba a la izquierda)
+    strand("l-3", ill(315, 661), ill(155, 645), 110),
+    strand("l-4", ill(312, 716), ill(187, 740), 110),
+    strand("l-5", ill(309, 736), ill(258, 840), 100),
+    strand("l-6", ill(383, 878), ill(241, 884), 110),
+    strand("l-7", ill(434, 937), ill(303, 972), 110),
+    strand("l-8", ill(464, 982), ill(359, 1018), 110),
+    // lado derecho
+    strand("r-1", ill(1042, 296), ill(1130, 440), 120),
+    strand("r-2", ill(1017, 416), ill(1052, 560), 110),
+    strand("r-3", ill(966, 556), ill(1028, 615), 100),
+    strand("r-4", ill(927, 648), ill(1025, 678), 100),
+    strand("r-5", ill(788, 922), ill(885, 912), 100),
+    // arriba
+    strand("t-1", ill(810, 180), ill(750, 5), 130),
+  ] as HairStrand[],
+};
+
 /** Enfado: al hacer clic en el avatar la cabeza cambia a `head.angrySrc` durante unos segundos. */
 export const angry = {
   /** Cuánto dura el enfado (ms). */

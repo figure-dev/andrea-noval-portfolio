@@ -1,5 +1,5 @@
 ---
-import { CANVAS, angry, backLayers, earrings, eyes, frontLayers, head } from "../config/layers";
+import { CANVAS, angry, backLayers, earrings, eyes, frontLayers, hair, head } from "../config/layers";
 
 const base = import.meta.env.BASE_URL;
 const url = (src: string) => `${base}${src}`.replace(/\/{2,}/g, "/");
@@ -74,6 +74,9 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
       <img class="layer head__calm" src={url(head.src)} alt="Retrato ilustrado de Andrea Noval" draggable="false" fetchpriority="high" width={CANVAS.w} height={CANVAS.h} />
       <!-- Misma cabeza con la cara enfadada (oculta hasta que se hace clic en el avatar) -->
       <img class="layer head__angry" src={url(head.angrySrc)} alt="" draggable="false" width={CANVAS.w} height={CANVAS.h} />
+      <!-- La misma cabeza dibujada con WebGL para poder doblar los mechones del pelo; sustituye a las dos imágenes
+           de arriba cuando está lista (si no hay WebGL, se quedan ellas) -->
+      <canvas class="layer head__fx" data-head-fx aria-hidden="true"></canvas>
       <!-- Iris: se mueven dentro del párpado (clip-path) sobre el blanco del ojo de la cabeza -->
       {
         eyes.map((e) => (
@@ -96,6 +99,16 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
       }
       <!-- Colgantes de los pendientes: van con la cabeza y además se balancean sobre el punto del que cuelgan -->
       {earrings.items.map((e) => <img class="earring" src={url(e.src)} alt="" draggable="false" data-earring data-speed={e.speed} style={earringStyle(e)} />)}
+      <!-- Solo con ?debug: los mechones de pelo que se doblan (punto = raíz, línea = hasta la punta) -->
+      <svg class="layer strands" viewBox={`0 0 ${CANVAS.w} ${CANVAS.h}`} aria-hidden="true">
+        {hair.strands.map((s) => (
+          <g>
+            <line x1={s.root[0]} y1={s.root[1]} x2={s.tip[0]} y2={s.tip[1]} />
+            <circle cx={s.root[0]} cy={s.root[1]} r="4" />
+            <text x={s.root[0] + 6} y={s.root[1] - 6}>{s.id}</text>
+          </g>
+        ))}
+      </svg>
     </div>
 
     {
@@ -221,6 +234,30 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
   .eye {
     position: absolute;
     inset: 0;
+  }
+  /* Cabeza en WebGL (pelo que se dobla): invisible hasta que está lista; entonces releva a las dos imágenes */
+  .head__fx {
+    visibility: hidden;
+  }
+  .head.has-fx .head__fx {
+    visibility: visible;
+  }
+  .head.has-fx .head__calm,
+  .head.has-fx .head__angry {
+    visibility: hidden;
+  }
+  .strands {
+    display: none;
+    fill: #7fffd4;
+    stroke: #7fffd4;
+    stroke-width: 2;
+    font-size: 13px;
+  }
+  .strands text {
+    stroke: none;
+  }
+  .debug .strands {
+    display: block;
   }
   .earring {
     position: absolute;

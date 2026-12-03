@@ -48,6 +48,11 @@ En `src/config/layers.ts`:
 - `head.maxRotate*` → cuánto gira la cabeza.
 - `eyeRestGaze` → hacia dónde miran los ojos cuando no hay ratón.
 - `angry` → duración del enfado y zona clicable.
+- `hair` → balanceo del pelo. No usa capas: cada mechón de `hair.strands` (raíz, punta y ancho) dobla la imagen de
+  la cabeza a su alrededor (`src/scripts/hair-warp.ts`, con WebGL; sin WebGL el pelo se queda quieto). Ajustes:
+  `frequency`, `damping`, `kick`, `poke`, `flex` (cuánto se dobla) y `breeze` (vaivén suave permanente; 0 lo quita).
+  Con `?debug` se ven los mechones dibujados encima y con `?hair=1` (o `-1`) se quedan doblados a tope hacia un lado.
+  Para añadir un mechón, apunta raíz y punta en px de la ilustración original y añade una línea a `strands`.
 - `earrings` → balanceo de los pendientes: `frequency` (rapidez), `damping` (cuánto tarda en pararse), `kick` (cuánto
   se mueven al girar la cabeza), `poke` (sacudida al enfadar al avatar) y `maxAngle` (tope). Con `?swing=20` en la URL
   se quedan quietos en ese ángulo, para revisar cómo se ven inclinados.

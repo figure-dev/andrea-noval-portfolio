@@ -1,4 +1,5 @@
-import { CANVAS, earrings as earCfg, eyeRestGaze, head as headCfg } from "../config/layers";
+import { CANVAS, earrings as earCfg, eyeRestGaze, hair as hairCfg, head as headCfg } from "../config/layers";
+import { initHairWarp, type HairWarp } from "./hair-warp";
 
 interface Vec {
   x: number;
@@ -50,9 +51,46 @@ export function initHeroParallax(root: HTMLElement): void {
   // ?swing=20 deja los pendientes quietos en ese ángulo (grados)
   const forcedSwing = params.has("swing") && Number.isFinite(Number(params.get("swing"))) ? Number(params.get("swing")) : null;
 
-  // Al enfadar al avatar la cabeza se sacude: los pendientes reciben un empujón, cada uno hacia un lado
+  // ?hair=1 deja todos los mechones de pelo doblados a tope hacia un lado (-1 = hacia el otro)
+  // Con varios valores (?hair=1,-1,0.5) se reparten por turnos entre los mechones: sirve para ver vecinos doblados
+  // en sentidos distintos.
+  const hairList = (params.get("hair") ?? "").split(",").map(Number);
+  const forcedHair = params.has("hair") && hairList.every(Number.isFinite) ? hairList : null;
+
+  // Mechones de pelo: cada uno se dobla hacia los lados de su eje raíz→punta (bend -1..1)
+  const strands = hairCfg.strands.map((s, i) => {
+    const len = Math.hypot(s.tip[0] - s.root[0], s.tip[1] - s.root[1]) || 1;
+    return {
+      // perpendicular al mechón: hacia ahí se dobla con bend positivo
+      nx: -(s.tip[1] - s.root[1]) / len,
+      ny: (s.tip[0] - s.root[0]) / len,
+      speed: 0.85 + ((i * 37) % 30) / 100, // cada mechón a su ritmo
+      phase: i * 1.7,
+      bend: 0,
+      vel: 0,
+    };
+  });
+  const bends = new Float32Array(strands.length);
+  let warp: HairWarp | null = null;
+  const fx = root.querySelector<HTMLCanvasElement>("[data-head-fx]");
+  const [calmImg, angryImg] = [head.querySelector<HTMLImageElement>(".head__calm"), head.querySelector<HTMLImageElement>(".head__angry")];
+  if (fx && calmImg && angryImg && (!reduceMotion || forcedHair !== null)) {
+    const off = () => {
+      warp = null;
+      head.classList.remove("has-fx");
+    };
+    initHairWarp(fx, calmImg, angryImg, off).then((w) => {
+      if (!w) return;
+      w.draw(bends, stage.classList.contains("is-angry"));
+      warp = w;
+      head.classList.add("has-fx");
+    });
+  }
+
+  // Al enfadar al avatar la cabeza se sacude: pendientes y pelo reciben un empujón
   root.addEventListener("avatar:poke", () => {
     for (const s of swingers) s.vel += s.dir * earCfg.poke * (0.7 + Math.random() * 0.6);
+    for (const s of strands) s.vel += (Math.random() < 0.5 ? -1 : 1) * hairCfg.poke * (0.5 + Math.random() * 0.5);
   });
 
   // Escala lienzo → pantalla (el stage se adapta al viewport con CSS)
@@ -188,6 +226,22 @@ export function initHeroParallax(root: HTMLElement): void {
         }
       }
       s.el.style.transform = `rotate(${s.angle.toFixed(2)}deg)`;
+    }
+    // Pelo: igual que los pendientes, pero más blando. El empuje es la parte del movimiento de la cabeza que va de
+    // lado respecto al mechón (el pelo se queda atrás), más un vaivén suave de fondo.
+    if (warp) {
+      for (const [i, s] of strands.entries()) {
+        if (forcedHair !== null) {
+          s.bend = forcedHair[i % forcedHair.length];
+        } else {
+          const w = 2 * Math.PI * hairCfg.frequency * s.speed;
+          const target = hairCfg.breeze * Math.sin((now / 1000) * 1.3 * s.speed + s.phase);
+          s.vel += (-w * w * (s.bend - target) - 2 * hairCfg.damping * w * s.vel) * dt - hairCfg.kick * (dhx * s.nx + 0.5 * dhy * s.ny);
+          s.bend = clamp(s.bend + s.vel * dt);
+        }
+        bends[i] = s.bend;
+      }
+      warp.draw(bends, stage.classList.contains("is-angry"));
     }
     for (const l of shiftLayers) {
       l.el.style.transform = `translate3d(${bx * l.x * scale}px, ${by * l.y * scale}px, 0)`;
