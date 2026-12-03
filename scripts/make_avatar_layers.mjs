@@ -8,9 +8,11 @@
  *
  *   node scripts/make_avatar_layers.mjs [carpeta-debug]
  *
- * Salida en public/layers/: head.webp, head-angry.webp, torso.webp, iris-l.webp, iris-r.webp;
- * public/avatar-static.webp (el avatar entero en una imagen fija, para la sección de contacto)
- * y src/config/avatar-eyes.json (párpados y recorrido de los iris, lo lee src/config/layers.ts).
+ * Salida en public/layers/: head.webp, head-angry.webp, torso.webp, iris-l.webp, iris-r.webp, earring-l.webp,
+ * earring-r.webp (los colgantes de los pendientes, recortados a su tamaño: se balancean aparte de la cabeza);
+ * public/avatar-static.webp (el avatar entero en una imagen fija, para la sección de contacto);
+ * src/config/avatar-eyes.json (párpados y recorrido de los iris) y src/config/avatar-earrings.json (sitio y punto de
+ * giro de cada colgante). Los dos JSON los lee src/config/layers.ts.
  *
  * Cómo recorta: el fondo de la ilustración es morado / azul marino y el personaje (pelo, piel, línea negra) no, así
  * que se "inunda" el fondo desde el borde. El reborde morado del dibujo se conserva (lo morado pegado a la silueta).
@@ -25,6 +27,7 @@ const SRC = { calm: path.join(ROOT, "avatar-calm.png"), angry: path.join(ROOT, "
 const DEBUG = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const OUT = path.join(ROOT, "public", "layers");
 const EYES_JSON = path.join(ROOT, "src", "config", "avatar-eyes.json");
+const EARRINGS_JSON = path.join(ROOT, "src", "config", "avatar-earrings.json");
 
 const CANVAS = { w: 1672, h: 941 }; // lienzo lógico de la web (src/config/layers.ts)
 /** Las capas se exportan K veces más grandes que el lienzo para que no se vean blandas en pantallas grandes. */
@@ -34,6 +37,7 @@ const SCALE = 0.71; // px de ilustración → px de lienzo
 const PLACE = { x: 686, y: 50 }; // dónde cae el (0,0) de la ilustración en el lienzo
 const BAND_PX = Math.round(14 * K); // grosor máximo del reborde morado que se conserva
 const FEATHER_PX = Math.round(12 * K); // difuminado del corte cabeza/cuello
+const EAR_LINE_PX = Math.round(4 * K); // grosor de la línea negra que rodea el metal de los pendientes
 
 // Regiones en px de la ILUSTRACIÓN (1254x1254), válidas para las dos caras. Generosas: el color afina el borde.
 const REGIONS = {
@@ -46,6 +50,9 @@ const REGIONS = {
   torsoExt: [[1250, 1136], [1335, 1262], [60, 1262], [60, 1250], [1250, 1250]],
   shirtSample: [[600, 1180], [1000, 1240]],
   eyes: { "iris-l": [[535, 425], [725, 520]], "iris-r": [[785, 490], [935, 580]] },
+  // colgante de cada pendiente (eslabón + pincho, lo que cuelga del aro). El borde de ARRIBA de la caja es la línea de
+  // corte, justo bajo el aro: de ahí cuelga y sobre ese punto se balancea. El aro se queda en la cabeza.
+  earrings: { "earring-l": [[350, 692], [410, 800]], "earring-r": [[846, 757], [898, 866]] },
 };
 
 /** Iris: de qué par de la lámina de ojos se copia (columna, fila; desde 0) y la rejilla de la lámina en px. */
@@ -335,6 +342,70 @@ async function sheetIris(file, [x0, y0, x1, y1]) {
   return { cx, cy, r, lidY, pupilX: pcx, pupilDist, dark, sample };
 }
 
+// ------------------------------------------------------------------ pendientes: el colgante sale a su propia capa
+/** Silueta del colgante dentro de su caja: lo metálico (gris) más la línea negra que lo rodea. */
+function earringMask(pose, [[x0, y0], [x1, y1]]) {
+  const metal = new Uint8Array(N), dark = new Uint8Array(N), box = new Uint8Array(N);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y), r = pose.rgb[i * 3], g = pose.rgb[i * 3 + 1], b = pose.rgb[i * 3 + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    box[i] = 1;
+    // metal = gris neutro (el pelo de alrededor es marrón muy oscuro y el fondo morado: los dos tienen más color)
+    if (mx >= 36 && mx - mn <= 10 + 0.04 * mx) metal[i] = 1;
+    else if (mx < 58) dark[i] = mx < 21 ? 2 : 1; // 2 = negro de línea; 1 = oscuro (suavizado del borde, pelo en sombra)
+  }
+  // Línea negra del colgante: lo negro pegado al metal. Hacia abajo se busca más lejos, porque el contorno del pincho
+  // es muy inclinado y acaba en una punta larga.
+  const near = morph(metal, 2), line = morph(metal, EAR_LINE_PX), below = new Uint8Array(N);
+  for (let x = x0; x <= x1; x++) for (let y = y0, left = 0; y <= y1; y++) {
+    const i = idx(x, y);
+    left = metal[i] ? EAR_LINE_PX * 4 : left - 1;
+    if (left > 0) below[i] = 1;
+  }
+  const m = metal.map((v, i) => (v || (dark[i] && near[i]) || (dark[i] === 2 && (line[i] || below[i])) ? 1 : 0));
+  // eslabón, anilla y pincho son manchas grises separadas por línea negra: esa línea las une en una sola pieza
+  return and(fillHoles(largestComponent(m)), box);
+}
+
+/**
+ * Borra de la cabeza lo que hay en `hole` y pinta lo que quedaba detrás: cada fila se rellena con el color de justo
+ * fuera del hueco (mitad desde la izquierda, mitad desde la derecha). También decide si ahí detrás hay cabeza o fondo.
+ */
+function inpaint(pose, rgbOut, hole) {
+  const M = 2; // se copia de un poco más allá del borde, para no arrastrar el suavizado de la línea
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!hole[idx(x, y)]) continue;
+      const a = x;
+      while (x < W - 1 && hole[idx(x + 1, y)]) x++;
+      let sl = Math.max(0, a - 1 - M), sr = Math.min(W - 1, x + 1 + M);
+      while (sl < a - 1 && hole[idx(sl, y)]) sl++;
+      while (sr > x + 1 && hole[idx(sr, y)]) sr--;
+      // si a un lado hay pelo y al otro fondo, detrás del colgante sigue el pelo: manda el lado que es cabeza
+      const hl = pose.head[idx(sl, y)], hr = pose.head[idx(sr, y)];
+      for (let q = a; q <= x; q++) {
+        const i = idx(q, y), s = idx(hl !== hr ? (hl ? sl : sr) : q - a <= x - q ? sl : sr, y);
+        for (let c = 0; c < 3; c++) rgbOut[i * 3 + c] = rgbOut[s * 3 + c];
+        pose.head[i] = pose.head[s];
+        pose.purple[i] = pose.purple[s];
+      }
+    }
+  }
+  // el relleno por filas deja rayas horizontales: se suavizan en vertical (solo dentro del hueco)
+  const R = 4, src = Uint8Array.from(rgbOut);
+  for (let i = 0; i < N; i++) {
+    if (!hole[i]) continue;
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let j = i - R * W; j <= i + R * W; j += W) {
+      if (j < 0 || j >= N || !hole[j] || pose.head[j] !== pose.head[i]) continue;
+      for (let c = 0; c < 3; c++) sum[c] += src[j * 3 + c];
+      n++;
+    }
+    for (let c = 0; c < 3; c++) rgbOut[i * 3 + c] = Math.round(sum[c] / n);
+  }
+}
+
 // ------------------------------------------------------------------ main
 mkdirSync(OUT, { recursive: true });
 
@@ -405,6 +476,41 @@ for (const [e, [name, boxSrc]] of Object.entries(REGIONS.eyes).entries()) {
   const range = [toCanvas(hx0 + R - X0), toCanvas(hx1 - R * 0.8 - X0)];
   eyes.push({ id: name, slope, range, travelY: 4, hull: simplify(hull, 14), lid: simplify(hull, 14).map((p) => p.map(toCanvas)) });
 }
+
+// ---- pendientes: cada colgante se recorta a su propia imagen y en la cabeza se pinta lo que tapaba
+const earrings = [], earringLayers = [], earringHoles = [];
+for (const [name, boxSrc] of Object.entries(REGIONS.earrings)) {
+  const box = boxSrc.map(C), cut = box[0][1];
+  const mask = earringMask(calm, box);
+  const alpha = await soft(mask, 0.8);
+  let x0 = W, x1 = 0, y0 = H, y1 = 0, px = 0, pn = 0;
+  for (let i = 0; i < N; i++) {
+    if (!mask[i]) continue;
+    const x = i % W, y = (i / W) | 0;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    if (y - cut < 3) { px += x; pn++; } // punto de giro: el centro del eslabón en la línea de corte
+  }
+  if (!pn) throw new Error(`No encuentro el pendiente ${name}: revisa REGIONS.earrings`);
+  const pad = 3;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, sprite = Buffer.alloc(bw * bh * 4), full = Buffer.alloc(N * 4);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y), o = ((y - y0) * bw + (x - x0)) * 4;
+    for (let c = 0; c < 3; c++) sprite[o + c] = full[i * 4 + c] = calm.rgb[i * 3 + c];
+    sprite[o + 3] = full[i * 4 + 3] = alpha[i];
+  }
+  await sharp(sprite, { raw: { width: bw, height: bh, channels: 4 } }).webp({ quality: 95, effort: 6 }).toFile(path.join(OUT, `${name}.webp`));
+  earringLayers.push({ input: await sharp(full, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer() });
+  earrings.push({ id: name, box: [x0, y0, bw, bh].map(toCanvas), pivot: [px / pn, cut].map(toCanvas) });
+
+  // hueco en la cabeza: un pelín más ancho que el colgante, y empieza 2 px bajo el corte para que no se note la unión
+  const hole = morph(mask, 2);
+  for (let i = 0; i < (cut + 2) * W; i++) hole[i] = 0;
+  earringHoles.push(hole);
+  inpaint(calm, calmRgb, hole);
+}
+writeFileSync(EARRINGS_JSON, JSON.stringify(Object.fromEntries(earrings.map(({ id, ...e }) => [id, e])), null, 2) + "\n");
+
 await toWebp(await headLayer(calm, calmRgb), "head.webp");
 await toWebp(await torsoLayer(calm), "torso.webp");
 writeFileSync(EYES_JSON, JSON.stringify(Object.fromEntries(eyes.map((e) => [e.id, { range: e.range, travelY: e.travelY, slope: e.slope, lid: e.lid }])), null, 2) + "\n");
@@ -416,6 +522,7 @@ for (const hullMask of hullMasks) {
   angry.head = or(angry.head, morph(hullMask, 2));
   await eraseIris(angry, angryRgb, hullMask);
 }
+for (const hole of earringHoles) inpaint(angry, angryRgb, hole); // mismos pendientes: se quitan igual
 await toWebp(await headLayer(angry, angryRgb), "head-angry.webp");
 
 console.log("Capas generadas en", OUT);
@@ -433,7 +540,7 @@ const irisLayers = [];
   }
   const [sx0, sy0] = C([70, 0]), [sx1] = C([1254, 0]);
   const full = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([{ input: path.join(OUT, "torso.webp") }, { input: path.join(OUT, "head.webp") }, ...irisLayers])
+    .composite([{ input: path.join(OUT, "torso.webp") }, { input: path.join(OUT, "head.webp") }, ...irisLayers, ...earringLayers])
     .png()
     .toBuffer();
   await sharp(full)
@@ -449,8 +556,10 @@ if (DEBUG) {
   const base = (bg = "#131013") => sharp({ create: { width: W, height: H, channels: 3, background: bg } });
   const L = (n) => ({ input: path.join(OUT, n) });
   const panel = { input: await sharp(path.join(OUT, "panel.webp")).resize(W, H, { fit: "fill" }).png().toBuffer() };
-  await base().composite([panel, L("torso.webp"), L("head.webp"), ...irisLayers]).png().toFile(path.join(DEBUG, "preview.png"));
-  await base().composite([panel, L("torso.webp"), L("head-angry.webp"), ...irisLayers]).png().toFile(path.join(DEBUG, "preview-angry.png"));
+  await base().composite([panel, L("torso.webp"), L("head.webp"), ...irisLayers, ...earringLayers]).png().toFile(path.join(DEBUG, "preview.png"));
+  await base().composite([panel, L("torso.webp"), L("head-angry.webp"), ...irisLayers, ...earringLayers]).png().toFile(path.join(DEBUG, "preview-angry.png"));
+  await base("#0f0").composite([L("head.webp")]).png().toFile(path.join(DEBUG, "head-no-earrings.png"));
+  await base("#0f0").composite(earringLayers).png().toFile(path.join(DEBUG, "earrings-on-green.png"));
   await base("#0f0").composite([L("iris-l.webp"), L("iris-r.webp")]).png().toFile(path.join(DEBUG, "iris-on-green.png"));
   console.log("Vista previa en", DEBUG);
 }

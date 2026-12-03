@@ -9,6 +9,7 @@
  *   backLayers → head (+ ojos dentro) → frontLayers
  */
 
+import earringData from "./avatar-earrings.json";
 import eyeData from "./avatar-eyes.json";
 
 export const CANVAS = { w: 1672, h: 941 } as const;
@@ -82,6 +83,49 @@ export const eyes: EyeConfig[] = (["iris-l", "iris-r"] as const).map((id) => ({
   slope: eyeData[id].slope,
   lid: eyeData[id].lid as unknown as readonly Point[],
 }));
+
+export interface EarringConfig {
+  id: string;
+  /** Imagen del colgante, recortada a su tamaño (no ocupa el lienzo entero como el resto de capas). */
+  src: string;
+  /** Dónde va en el lienzo (px de lienzo): [x, y, ancho, alto]. */
+  box: readonly [number, number, number, number];
+  /** Punto del que cuelga (px de lienzo): gira sobre él. */
+  pivot: Point;
+  /** Multiplica la frecuencia del balanceo: con valores distintos los dos pendientes no se mueven a la vez. */
+  speed: number;
+}
+
+/**
+ * Pendientes: el colgante (eslabón + pincho) se balancea como un péndulo cuando la cabeza se mueve; el aro va fijo en
+ * la cabeza. box y pivot los genera scripts/make_avatar_layers.mjs (avatar-earrings.json).
+ */
+export const earrings = {
+  /** Balanceos por segundo. Más alto = más nervioso. */
+  frequency: 1.5,
+  /** Cuánto se frena: 0 = no para nunca, 1 = vuelve sin oscilar. */
+  damping: 0.12,
+  /** Empuje que recibe al mover la cabeza (grados/s por cada unidad de mirada recorrida). */
+  kick: 170,
+  /** Empujón extra cuando haces enfadar al avatar (grados/s). */
+  poke: 260,
+  /** Ángulo máximo a cada lado (grados). */
+  maxAngle: 30,
+  items: (
+    [
+      ["earring-l", 1],
+      ["earring-r", 1.13],
+    ] as const
+  ).map(
+    ([id, speed]): EarringConfig => ({
+      id,
+      src: `layers/${id}.webp`,
+      box: earringData[id].box as unknown as EarringConfig["box"],
+      pivot: earringData[id].pivot as unknown as Point,
+      speed,
+    }),
+  ),
+};
 
 /** Enfado: al hacer clic en el avatar la cabeza cambia a `head.angrySrc` durante unos segundos. */
 export const angry = {

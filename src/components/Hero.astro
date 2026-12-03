@@ -1,5 +1,5 @@
 ---
-import { CANVAS, angry, backLayers, eyes, frontLayers, head } from "../config/layers";
+import { CANVAS, angry, backLayers, earrings, eyes, frontLayers, head } from "../config/layers";
 
 const base = import.meta.env.BASE_URL;
 const url = (src: string) => `${base}${src}`.replace(/\/{2,}/g, "/");
@@ -14,6 +14,11 @@ const hitStyle = `left: ${pct(angry.hit.x, CANVAS.w)}; top: ${pct(angry.hit.y, C
 const hintStyle = `right: ${pct(angry.hint.right, CANVAS.w)}; top: ${pct(angry.hint.y, CANVAS.h)};`;
 
 const pivot = `${((head.pivot[0] / CANVAS.w) * 100).toFixed(2)}% ${((head.pivot[1] / CANVAS.h) * 100).toFixed(2)}%`;
+
+/** Colgante de un pendiente: caja en % del lienzo y punto de giro en % de su propia caja. */
+const earringStyle = ({ box: [x, y, w, h], pivot: [px, py] }: (typeof earrings.items)[number]) =>
+  `left: ${pct(x, CANVAS.w)}; top: ${pct(y, CANVAS.h)}; width: ${pct(w, CANVAS.w)}; height: ${pct(h, CANVAS.h)}; ` +
+  `transform-origin: ${pct(px - x, w)} ${pct(py - y, h)};`;
 
 /** Estrella de 4 puntas centrada en (cx, cy) con radios rx / ry (coordenadas del lienzo 1672x941) */
 const star = (cx: number, cy: number, rx: number, ry = rx) => {
@@ -89,6 +94,8 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
           </div>
         ))
       }
+      <!-- Colgantes de los pendientes: van con la cabeza y además se balancean sobre el punto del que cuelgan -->
+      {earrings.items.map((e) => <img class="earring" src={url(e.src)} alt="" draggable="false" data-earring data-speed={e.speed} style={earringStyle(e)} />)}
     </div>
 
     {
@@ -166,6 +173,7 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
       stage.classList.remove("is-angry");
       void stage.offsetWidth;
       stage.classList.add("is-angry");
+      root.dispatchEvent(new CustomEvent("avatar:poke")); // los pendientes se sacuden (hero-parallax.ts)
       clearTimeout(calmDown);
       calmDown = window.setTimeout(() => stage.classList.remove("is-angry"), Number(hit.dataset.duration) || 2600);
     });
@@ -213,6 +221,13 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
   .eye {
     position: absolute;
     inset: 0;
+  }
+  .earring {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    will-change: transform;
   }
   .debug .eye {
     background: rgba(255, 0, 200, 0.45);

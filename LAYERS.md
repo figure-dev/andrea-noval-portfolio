@@ -22,7 +22,8 @@ Procreate…) y sustituye los archivos. **No hay que tocar código**, solo `src/
 |----------------|-----------------------------------------------------------------|------------|
 | `panel.webp`   | El panel morado de textura tras el personaje, **completo** (rellena la zona que tapa la cabeza) | Muy lento, en sentido contrario |
 | `torso.webp`   | Camiseta y hombros                                               | Casi nada |
-| `head.webp`    | Cabeza + pelo + orejas + pendientes + cuello. **Ojos SIN iris** (solo el blanco del ojo y los párpados/pestañas) | Gira, se desplaza, asiente |
+| `head.webp`    | Cabeza + pelo + orejas + aros de los pendientes + cuello. **Ojos SIN iris** (solo el blanco del ojo y los párpados/pestañas) y **sin los colgantes** de los pendientes (detrás va pintado el pelo) | Gira, se desplaza, asiente |
+| `earring-l.webp`, `earring-r.webp` | El colgante de cada pendiente (eslabón + pincho). Son las únicas capas recortadas a su tamaño, no a lienzo completo: su sitio y su punto de giro están en `src/config/avatar-earrings.json` | Van con la cabeza y se balancean como un péndulo |
 | `iris-l.webp`  | Solo el iris+pupila+brillo del ojo izquierdo (el del lado izquierdo de la imagen) | Se mueve dentro del párpado |
 | `iris-r.webp`  | Idem, ojo derecho                                                | Idem |
 
@@ -32,7 +33,6 @@ Añádelas a `backLayers` / `frontLayers` en `src/config/layers.ts` (ahí hay un
 
 - `hair-front.webp` → mechones del flequillo sobre la cara. Se mueve **más** que la cabeza → mucha sensación 3D.
 - `hair-back.webp` → pelo de detrás de las orejas/nuca. Se mueve **menos** que la cabeza.
-- `earrings.webp` → pendientes (puedes añadir un pequeño balanceo en `hero-parallax.ts`).
 - `eyelids.webp` (párpados cerrados) → si quieres parpadeo (ver "Ideas" abajo).
 
 ## Ajustar el movimiento
@@ -48,6 +48,9 @@ En `src/config/layers.ts`:
 - `head.maxRotate*` → cuánto gira la cabeza.
 - `eyeRestGaze` → hacia dónde miran los ojos cuando no hay ratón.
 - `angry` → duración del enfado y zona clicable.
+- `earrings` → balanceo de los pendientes: `frequency` (rapidez), `damping` (cuánto tarda en pararse), `kick` (cuánto
+  se mueven al girar la cabeza), `poke` (sacudida al enfadar al avatar) y `maxAngle` (tope). Con `?swing=20` en la URL
+  se quedan quietos en ese ángulo, para revisar cómo se ven inclinados.
 
 La velocidad con la que cabeza y ojos siguen al ratón está en `src/scripts/hero-parallax.ts` (los `lerp` del paso 2).
 
@@ -68,7 +71,10 @@ node scripts/make_avatar_layers.mjs
 - `torso.webp`: la camiseta (sale de `avatar-calm.png`).
 - `iris-l.webp` e `iris-r.webp`: el iris de la lámina (el par elegido en `IRIS.frame`: columna, fila) escalado a cada
   ojo, con pupila redonda. Es lo que se mueve dentro del párpado. `IRIS.size` cambia su tamaño.
-- Escribe `src/config/avatar-eyes.json` (párpados y recorrido de los iris); `layers.ts` lo lee solo.
+- `earring-l.webp` y `earring-r.webp`: los colgantes de los pendientes, recortados de la cabeza (se detectan por su
+  color gris dentro de las cajas `REGIONS.earrings`; el borde de arriba de cada caja es el punto del que cuelgan).
+- Escribe `src/config/avatar-eyes.json` (párpados y recorrido de los iris) y `src/config/avatar-earrings.json` (sitio
+  y punto de giro de los colgantes); `layers.ts` los lee solo.
 - No toca `panel.webp`: el panel morado de fondo se genera aparte con `node scripts/make_panel.mjs`.
 - Tamaño y posición del avatar: `SCALE` y `PLACE` al principio del script. Las regiones (`REGIONS`)
   están en píxeles de la ilustración; si cambias de dibujo o de pose hay que revisarlas.

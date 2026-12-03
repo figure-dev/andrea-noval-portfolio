@@ -1,4 +1,4 @@
-import { CANVAS, eyeRestGaze, head as headCfg } from "../config/layers";
+import { CANVAS, earrings as earCfg, eyeRestGaze, head as headCfg } from "../config/layers";
 
 interface Vec {
   x: number;
@@ -31,13 +31,29 @@ export function initHeroParallax(root: HTMLElement): void {
     el,
     k: Number(el.dataset.float ?? 1),
   }));
+  // Colgantes de los pendientes: péndulos (ángulo en grados, positivo = la punta se va a la izquierda)
+  const swingers = [...root.querySelectorAll<HTMLElement>("[data-earring]")].map((el, i) => ({
+    el,
+    speed: Number(el.dataset.speed ?? 1),
+    dir: i % 2 ? -1 : 1,
+    angle: 0,
+    vel: 0,
+  }));
   const hud = root.querySelector<HTMLElement>("[data-hud]");
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Depuración: ?gaze=0.8,-0.3 fija la mirada (rango -1..1) para revisar una pose concreta sin mover el ratón
-  const forced = new URLSearchParams(location.search).get("gaze")?.split(",").map(Number);
+  const params = new URLSearchParams(location.search);
+  const forced = params.get("gaze")?.split(",").map(Number);
   const forcedGaze: Vec | null = forced && forced.length === 2 && forced.every(Number.isFinite) ? { x: forced[0], y: forced[1] } : null;
+  // ?swing=20 deja los pendientes quietos en ese ángulo (grados)
+  const forcedSwing = params.has("swing") && Number.isFinite(Number(params.get("swing"))) ? Number(params.get("swing")) : null;
+
+  // Al enfadar al avatar la cabeza se sacude: los pendientes reciben un empujón, cada uno hacia un lado
+  root.addEventListener("avatar:poke", () => {
+    for (const s of swingers) s.vel += s.dir * earCfg.poke * (0.7 + Math.random() * 0.6);
+  });
 
   // Escala lienzo → pantalla (el stage se adapta al viewport con CSS)
   let scale = stage.clientWidth / CANVAS.w;
@@ -78,6 +94,10 @@ export function initHeroParallax(root: HTMLElement): void {
 
   let visible = true;
   new IntersectionObserver(([entry]) => (visible = entry.isIntersecting), { threshold: 0 }).observe(root);
+
+  // Para los pendientes: instante y posición de la cabeza en el fotograma anterior
+  let prevT = 0;
+  let prevH: Vec | null = null;
 
   let raf = 0;
   const frame = (now: number) => {
@@ -144,6 +164,30 @@ export function initHeroParallax(root: HTMLElement): void {
       const dx = lerp(i.min, i.max, t);
       const dy = dx * i.slope + clamp(eye.y) * i.y;
       i.el.style.transform = `translate3d(${dx * scale}px, ${dy * scale}px, 0)`;
+    }
+    // Pendientes: muelle amortiguado. Cuelgan en vertical aunque la cabeza se incline (target) y se quedan atrás
+    // cuando la cabeza se mueve (kick), así que al parar siguen balanceándose un rato.
+    const dt = Math.min(0.05, Math.max(0, (now - prevT) / 1000));
+    const dhx = prevH ? hx - prevH.x : 0;
+    const dhy = prevH ? hy - prevH.y : 0;
+    prevT = now;
+    prevH = { x: hx, y: hy };
+    for (const s of swingers) {
+      if (forcedSwing !== null) {
+        s.angle = forcedSwing;
+      } else if (reduceMotion) {
+        s.angle = 0;
+      } else {
+        const w = 2 * Math.PI * earCfg.frequency * s.speed;
+        const target = -hx * headCfg.maxRotateZ;
+        s.vel += (-w * w * (s.angle - target) - 2 * earCfg.damping * w * s.vel) * dt + earCfg.kick * (dhx + 0.35 * dhy * s.dir);
+        s.angle += s.vel * dt;
+        if (Math.abs(s.angle) > earCfg.maxAngle) {
+          s.angle = Math.sign(s.angle) * earCfg.maxAngle;
+          s.vel *= -0.3; // tope: rebota un poco
+        }
+      }
+      s.el.style.transform = `rotate(${s.angle.toFixed(2)}deg)`;
     }
     for (const l of shiftLayers) {
       l.el.style.transform = `translate3d(${bx * l.x * scale}px, ${by * l.y * scale}px, 0)`;
