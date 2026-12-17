@@ -8,6 +8,8 @@ interface Vec {
 
 const clamp = (v: number, min = -1, max = 1) => Math.min(max, Math.max(min, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Suavizado `t` por fotograma a 120 fps, ajustado al tiempo real: se mueve igual de rápido en cualquier pantalla. */
+const smooth = (t: number, dt: number) => 1 - Math.pow(1 - t, dt * 120);
 /** Respuesta más sensible cerca del personaje y sin pasarse lejos. */
 const ease = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.8);
 
@@ -176,13 +178,16 @@ export function initHeroParallax(root: HTMLElement): void {
         : g;
 
     // 2) Suavizado: inercia distinta por parte del cuerpo (con ?gaze= se salta: la pose se aplica al instante)
-    const k = forcedGaze ? 1 : 0;
-    eye.x = lerp(eye.x, ge.x, k || 0.35);
-    eye.y = lerp(eye.y, ge.y, k || 0.35);
-    headS.x = lerp(headS.x, g.x, k || 0.18);
-    headS.y = lerp(headS.y, g.y, k || 0.18);
-    body.x = lerp(body.x, g.x, k || 0.12);
-    body.y = lerp(body.y, g.y, k || 0.12);
+    const dt = Math.min(0.05, Math.max(0, (now - prevT) / 1000));
+    prevT = now;
+    const step = (t: number) => (forcedGaze ? 1 : smooth(t, dt));
+    const [kEye, kHead, kBody] = [step(0.35), step(0.18), step(0.12)];
+    eye.x = lerp(eye.x, ge.x, kEye);
+    eye.y = lerp(eye.y, ge.y, kEye);
+    headS.x = lerp(headS.x, g.x, kHead);
+    headS.y = lerp(headS.y, g.y, kHead);
+    body.x = lerp(body.x, g.x, kBody);
+    body.y = lerp(body.y, g.y, kBody);
 
     // 3) Aplicar transformaciones (todo relativo a la pose dibujada)
     const hx = headS.x - headCfg.restGaze[0];
@@ -205,10 +210,8 @@ export function initHeroParallax(root: HTMLElement): void {
     }
     // Pendientes: muelle amortiguado. Cuelgan en vertical aunque la cabeza se incline (target) y se quedan atrás
     // cuando la cabeza se mueve (kick), así que al parar siguen balanceándose un rato.
-    const dt = Math.min(0.05, Math.max(0, (now - prevT) / 1000));
     const dhx = prevH ? hx - prevH.x : 0;
     const dhy = prevH ? hy - prevH.y : 0;
-    prevT = now;
     prevH = { x: hx, y: hy };
     for (const s of swingers) {
       if (forcedSwing !== null) {
