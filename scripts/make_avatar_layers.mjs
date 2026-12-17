@@ -38,6 +38,8 @@ const EAR_LINE_PX = Math.round(4 * K); // grosor de la línea negra que rodea el
 
 /** Lila de la web (--accent en src/styles/global.css): sustituye al morado del dibujo (reborde, rayo, marcas). */
 const ACCENT = [0x6a, 0x63, 0xcc];
+/** Grosor del reborde (px exportados). El de la lámina es fino y desigual: se quita y se pinta otro, de grosor constante. */
+const RIM_PX = 9.5 * K;
 
 /** Trozo de la lámina que ocupa cada cara. El de la enfadada está elegido para que cuello y pendientes coincidan. */
 const SIZE = 887;
@@ -233,6 +235,38 @@ async function buildPose({ x, y, extras }) {
   return { rgb, purple, sclera, blue, skin, solid, deco };
 }
 
+/** Dilatación redonda: todo lo que queda a r px o menos de la máscara. */
+function grow(m, r) {
+  const out = Uint8Array.from(m), R = Math.floor(r);
+  const half = Array.from({ length: 2 * R + 1 }, (_, k) => Math.floor(Math.sqrt(r * r - (k - R) ** 2)));
+  for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i / W) | 0;
+    if (!m[i] || (x > 0 && m[i - 1] && x < W - 1 && m[i + 1] && y > 0 && m[i - W] && y < H - 1 && m[i + W])) continue; // solo el borde
+    for (let dy = -R; dy <= R; dy++) {
+      if (y + dy < 0 || y + dy >= H) continue;
+      const h = half[dy + R], row = (y + dy) * W;
+      out.fill(1, row + Math.max(0, x - h), row + Math.min(W - 1, x + h) + 1);
+    }
+  }
+  return out;
+}
+
+/** El reborde: la silueta engordada RIM_PX y con los dientecillos del contorno alisados. */
+const withRim = async (m) => or(m, (await soft(grow(m, RIM_PX), 3)).map((v) => (v > 127 ? 1 : 0)));
+
+/** El personaje sin el reborde de la lámina: se entra desde el fondo comiendo morado (y 1 px de su suavizado). */
+const withoutRim = (pose) => largestComponent(not(floodFromBorder(or(not(pose.solid), morph(pose.purple, 1)))));
+
+/** Pinta de lila lo que queda fuera de `body` (el reborde), fundido con el dibujo en la unión. */
+async function paintRim(body, rgb) {
+  const a = await soft(body, 0.8), out = Uint8Array.from(rgb);
+  for (let i = 0; i < N; i++) {
+    if (a[i] === 255) continue;
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.round((rgb[i * 3 + c] * a[i] + ACCENT[c] * (255 - a[i])) / 255);
+  }
+  return out;
+}
+
 async function layer(mask, rgb) {
   const a = await soft(mask, 0.8), out = new Uint8Array(N * 4);
   for (let i = 0; i < N; i++) {
@@ -251,8 +285,8 @@ const neckLine = await polyMask(REGIONS.neckLine.map(C), REGIONS.neckLineR.map(C
 async function headLayer(pose, rgb) {
   const [[x0, y0], [x1, y1]] = REGIONS.skinSample.map(C), ids = [];
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) ids.push(idx(x, y));
-  const skin = medianColor(pose.rgb, ids), out = Uint8Array.from(rgb);
-  const own = and(pose.solid, or(not(torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 1 : 0))));
+  const skin = medianColor(pose.rgb, ids), out = await paintRim(pose.body, rgb);
+  const own = and(pose.body, or(not(torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 1 : 0))));
   const line = and(and(neckLine, torsoMask), not(own)), tint = await soft(neckSkin, 0.8);
   for (let i = 0; i < N; i++) {
     for (let c = 0; c < 3; c++) {
@@ -260,12 +294,12 @@ async function headLayer(pose, rgb) {
       if (tint[i]) out[i * 3 + c] = Math.round((skin[c] * tint[i] + out[i * 3 + c] * (255 - tint[i])) / 255);
     }
   }
-  return layer(or(or(or(own, line), neckSkin), pose.deco), out);
+  return layer(or(or(or(await withRim(own), line), neckSkin), pose.deco), out);
 }
 
 /** Silueta de la camiseta (siempre la de la cara normal). Por debajo de `limit` la piel es el brazo, que va con ella. */
 const limit = C([0, 775])[1] * W;
-const shirtMask = (pose) => and(and(pose.solid, torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 0 : 1)));
+const shirtMask = (pose) => and(and(pose.body, torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 0 : 1)));
 
 // ------------------------------------------------------------------ ojos
 function convexHull(pts) {
@@ -482,7 +516,6 @@ for (const [pose, cfg] of Object.entries(POSES)) {
   eyes[pose] = [];
   for (const [name, box] of Object.entries(REGIONS.eyes)) eyes[pose].push(await buildEye(poses[pose], rgbs[pose], name, `${name}${pose === "angry" ? "-angry" : ""}.webp`, box, PUPIL[pose]));
 }
-const torsoMask = shirtMask(poses.calm);
 writeFileSync(EYES_JSON, JSON.stringify(Object.fromEntries(Object.entries(eyes).map(([p, list]) => [p, Object.fromEntries(list.map((e) => [e.id, e.data]))])), null, 2) + "\n");
 
 // ---- pendiente: el colgante se recorta a su propia imagen y en las dos cabezas se pinta lo que tapaba
@@ -520,9 +553,13 @@ for (const [name, boxSrc] of Object.entries(REGIONS.earrings)) {
 writeFileSync(EARRINGS_JSON, JSON.stringify(earrings, null, 2) + "\n");
 
 if (NOSE_RING) for (const p of Object.keys(POSES)) rgbs[p] = await noseRing(rgbs[p], NOSE_RING[p], NOSE_RING.r, p === "calm" ? NOSE_WING : null);
+for (const p of Object.values(poses)) p.body = withoutRim(p);
+const torsoMask = shirtMask(poses.calm);
 await toWebp(await headLayer(poses.calm, rgbs.calm), "head.webp");
 await toWebp(await headLayer(poses.angry, rgbs.angry), "head-angry.webp");
-await toWebp(await layer(torsoMask, poses.calm.rgb), "torso.webp");
+// el reborde de la camiseta solo va por fuera: donde toca cuello o pelo no hay
+const torsoRim = and(await withRim(torsoMask), not(poses.calm.body));
+await toWebp(await layer(or(torsoMask, torsoRim), await paintRim(poses.calm.body, poses.calm.rgb)), "torso.webp");
 console.log("Capas generadas en", OUT);
 
 // ---- avatar fijo (cabeza + iris en su sitio + pendiente + camiseta): se usa en la sección de contacto
