@@ -177,6 +177,21 @@ export async function initHairWarp(
   // desplazamiento máximo de la punta: proporcional a lo largo que es el mechón
   const reach = hair.strands.map((s) => Math.hypot(s.tip[0] - s.root[0], s.tip[1] - s.root[1]) * hair.flex);
 
+  // Caja que ocupa la cabeza (px de la máscara, las dos caras juntas): fuera de ella todo es transparente
+  ctx.clearRect(0, 0, mw, mh);
+  for (const img of [calm, angry]) ctx.drawImage(img, 0, 0, mw, mh);
+  const drawn = ctx.getImageData(0, 0, mw, mh).data;
+  let [x0, y0, x1, y1] = [mw, mh, 0, 0];
+  for (let i = 0; i < mw * mh; i++) {
+    if (!drawn[i * 4 + 3]) continue;
+    const x = i % mw;
+    const y = (i / mw) | 0;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x + 1);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y + 1);
+  }
+
   let dirty = true;
   let lost = false;
   const fit = () => {
@@ -186,6 +201,15 @@ export async function initHairWarp(
     canvas.width = w;
     canvas.height = Math.round((w * CANVAS.h) / CANVAS.w);
     gl.viewport(0, 0, canvas.width, canvas.height);
+    // Solo se dibuja la zona de la cabeza, con margen para lo que se doblan las puntas: el resto del lienzo (más de la
+    // mitad) es transparente y calcularlo era lo que más cargaba la gráfica. En WebGL la y va de abajo arriba.
+    const m = Math.max(...reach) + 8;
+    const sx = canvas.width / CANVAS.w;
+    const sy = canvas.height / CANVAS.h;
+    const left = Math.max(0, Math.floor((x0 * 4 - m) * sx));
+    const bottom = Math.max(0, Math.floor((CANVAS.h - y1 * 4 - m) * sy));
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(left, bottom, Math.ceil((x1 * 4 + m) * sx) - left, Math.ceil((CANVAS.h - y0 * 4 + m) * sy) - bottom);
     dirty = true;
   };
   fit();

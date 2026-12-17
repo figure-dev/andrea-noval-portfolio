@@ -15,7 +15,9 @@ const {
 
 const url = new URL(Astro.url.pathname, Astro.site).href;
 // Imagen para redes (1200 × 630): la genera scripts/make_og.mjs
-const image = new URL(`${import.meta.env.BASE_URL}/og.jpg`.replace(/\/{2,}/g, "/"), Astro.site).href;
+// ?v= cambia cuando cambia la imagen (astro.config.mjs): las redes guardan copia por dirección y, si no, seguirían
+// enseñando la antigua
+const image = new URL(`${import.meta.env.BASE_URL}/og.jpg?v=${import.meta.env.PUBLIC_OG_VERSION}`.replace(/\/{2,}/g, "/"), Astro.site).href;
 ---
 
 <!doctype html>
