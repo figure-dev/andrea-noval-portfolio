@@ -70,11 +70,11 @@ const EYE = { irisW: 0.29, irisH: 53, rim: 7, shade: 5.5, rest: -0.7 }; // rest:
 const PUPIL = { calm: 0.42, angry: 0.42 };
 
 /**
- * Piercing de la nariz (nostril): centro en cada cara y radio, en px de ilustración. Cuelga del borde del orificio, con
- * la abertura hacia la nariz. No está en la lámina: se dibuja aquí, con el mismo metal que los pendientes.
+ * Piercing de la nariz (nostril): centro en cada cara y radio, en px de ilustración. Va montado en la aleta y
+ * solo se ve la mitad de fuera: el resto queda dentro de la nariz. No está en la lámina: se dibuja aquí, con el mismo metal que los pendientes.
  * `null` = sin piercing.
  */
-const NOSE_RING = { calm: [543, 467], angry: [553, 488], r: 5.5 };
+const NOSE_RING = { calm: [546, 457], angry: [556, 478], r: 6 };
 /**
  * Aleta de la nariz de la cara normal. En la lámina ahí solo hay una línea y el aro quedaría flotando en la mejilla, así
  * que se le pinta la misma sombra que ya tiene la enfadada.
@@ -466,7 +466,7 @@ async function noseRing(rgb, [x, y], r, wing) {
   // arco en el sentido de las agujas del reloj, de a a b grados (0 = derecha, 90 = abajo)
   const arc = (a, b, color, width) => `<path d="M${at(a)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
   const svg = (body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><g transform="scale(${K}) translate(${PLACE.x} ${PLACE.y}) scale(${SCALE})">${body}</g></svg>`);
-  const ring = svg(arc(-5, 265, "#000", 5.6) + arc(-5, 265, "#9a989a", 2.7) + arc(80, 155, "#fff", 1.5));
+  const ring = svg(arc(60, 270, "#000", 5.6) + arc(60, 270, "#9a989a", 2.7) + arc(115, 190, "#fff", 1.5));
   // "darken": la sombra no tapa la línea de la nariz, que es más oscura
   const shade = wing ? [{ input: svg(`<path d="${wing.path}" fill="${wing.color}"/>`), blend: "darken" }] : [];
   return new Uint8Array(await sharp(Buffer.from(rgb), { raw: { width: W, height: H, channels: 3 } }).composite([...shade, { input: ring }]).removeAlpha().raw().toBuffer());
