@@ -86,5 +86,8 @@ Otros comandos:
 1. **Textos**: `Hero.astro` (nombre, frase, tags), `About.astro`, `Contact.astro`.
 2. **Proyectos**: `src/data/projects.ts`.
 3. **Avatar**: para cambiar el dibujo o ajustar el movimiento, sigue `LAYERS.md`.
-4. **Colores**: variables CSS en `src/styles/global.css` (`--accent` es el violeta).
-5. **Publicar**: `npm run build` y sube `dist/` a Netlify / Vercel / GitHub Pages / Cloudflare Pages.
+4. **Previsualización al compartir** (LinkedIn, WhatsApp…): título y descripción en `src/layouts/Base.astro`; la imagen
+   `public/og.jpg` se regenera con `node scripts/make_og.mjs` (si cambias el avatar, vuelve a ejecutarlo). La dirección
+   de la web está en `astro.config.mjs`.
+5. **Colores**: variables CSS en `src/styles/global.css` (`--accent` es el violeta).
+6. **Publicar**: `npm run build` y sube `dist/` a Netlify / Vercel / GitHub Pages / Cloudflare Pages.
