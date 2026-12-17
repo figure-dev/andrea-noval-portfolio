@@ -71,6 +71,8 @@ const REGIONS = {
 const LINK = { x: 259.5, half: 4, h: 5 };
 /** Ojos (px de ilustración): medio ancho del iris (en proporción al ancho del ojo), medio alto, línea negra del iris y franja de sombra que deja el párpado sobre el blanco. */
 const EYE = { irisW: 0.29, irisH: 53, rim: 7, shade: 5.5, rest: -0.7 }; // rest: mirada (-1..1) que corresponde al dibujo; = eyeRestGaze
+/** Azul grisáceo del iris, tomado de la referencia. Se aplica a ambas poses y a ambos ojos. */
+const IRIS_COLOR = [0x9f, 0xc4, 0xd8];
 
 /** Pupila de cada cara, en proporción al iris (0 = sin pupila). */
 const PUPIL = { calm: 0.42, angry: 0.42 };
@@ -410,7 +412,7 @@ async function buildEye(pose, rgbOut, name, file, boxSrc, pupil) {
     }
   }
   const hx0 = Math.min(...hull.map((p) => p[0])), hx1 = Math.max(...hull.map((p) => p[0]));
-  const el = fitCenter(edge, (hx1 - hx0) * EYE.irisW, EYE.irisH * U), color = medianColor(pose.rgb, blueIds), rim = EYE.rim * U;
+  const el = fitCenter(edge, (hx1 - hx0) * EYE.irisW, EYE.irisH * U), color = IRIS_COLOR, rim = EYE.rim * U;
   const RX = el.rx + rim, RY = el.ry + rim, sprite = new Uint8Array(N * 4);
   /** px por dentro (>0) de la elipse */
   const depth = (x, y, rx, ry, cy = el.cy) => { const d = Math.hypot((x - el.cx) / rx, (y - cy) / ry); return (1 - d) * Math.min(rx, ry); };
