@@ -47,7 +47,7 @@ En `src/config/layers.ts`:
 - `head.faceCenter` → punto desde el que se calcula hacia dónde mira.
 - `head.maxRotate*` → cuánto gira la cabeza.
 - `eyeRestGaze` → hacia dónde miran los ojos cuando no hay ratón.
-- `angry` → duración del enfado y zona clicable.
+- `angry` → duración del enfado, hacia dónde mira mientras tanto (`gaze`, `follow`) y zona clicable.
 - `hair` → balanceo del pelo. No usa capas: cada mechón de `hair.strands` (raíz, punta y ancho) dobla la imagen de
   la cabeza a su alrededor (`src/scripts/hair-warp.ts`, con WebGL; sin WebGL el pelo se queda quieto). Ajustes:
   `frequency`, `damping`, `kick`, `poke`, `flex` (cuánto se dobla) y `breeze` (vaivén suave permanente; 0 lo quita).

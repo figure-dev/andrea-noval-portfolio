@@ -193,6 +193,13 @@ export const hair = {
 export const angry = {
   /** Cuánto dura el enfado (ms). */
   duration: 2600,
+  /**
+   * Mirada mientras está enfadado: de reojo, como en el dibujo. Para enfadarlo hay que hacer clic en su cara, así que si
+   * siguiera al ratón miraría al frente con los ojos muy abiertos y parecería asustado. `follow`: cuánto sigue al ratón
+   * alrededor de esa mirada (0 = nada, 1 = del todo).
+   */
+  gaze: [-0.7, 0] as readonly [number, number],
+  follow: 0.25,
   /** Zona clicable (px de lienzo): elipse inscrita en este rectángulo, sobre la cabeza. */
   hit: { x: 815, y: 40, w: 735, h: 640 },
   /**

@@ -1,4 +1,4 @@
-import { CANVAS, earrings as earCfg, eyeRestGaze, hair as hairCfg, head as headCfg } from "../config/layers";
+import { CANVAS, angry as angryCfg, earrings as earCfg, eyeRestGaze, hair as hairCfg, head as headCfg } from "../config/layers";
 import { initHairWarp, type HairWarp } from "./hair-warp";
 
 interface Vec {
@@ -166,9 +166,13 @@ export function initHeroParallax(root: HTMLElement): void {
       g = { x: ease(clamp((pointer.x - face.x) / range)), y: ease(clamp((pointer.y - face.y) / range)) };
     }
 
-    // Objetivo de los ojos: en reposo, la mirada de reojo del dibujo (eyeRestGaze); con puntero, la mirada normal
+    // Objetivo de los ojos: en reposo, la mirada de reojo del dibujo (eyeRestGaze); con puntero, la mirada normal;
+    // enfadado, de reojo (angry.gaze)
+    const isAngry = stage.classList.contains("is-angry");
     const ge: Vec =
-      !forcedGaze && (reduceMotion || idle)
+      isAngry && !forcedGaze
+        ? { x: angryCfg.gaze[0] + g.x * angryCfg.follow, y: angryCfg.gaze[1] + g.y * angryCfg.follow }
+        : !forcedGaze && (reduceMotion || idle)
         ? {
             x: Math.min(1.05, g.x - rest.x + eyeRestGaze[0]),
             y: g.y - rest.y + eyeRestGaze[1],
@@ -241,7 +245,7 @@ export function initHeroParallax(root: HTMLElement): void {
         }
         bends[i] = s.bend;
       }
-      warp.draw(bends, stage.classList.contains("is-angry"));
+      warp.draw(bends, isAngry);
     }
     for (const l of shiftLayers) {
       l.el.style.transform = `translate3d(${bx * l.x * scale}px, ${by * l.y * scale}px, 0)`;

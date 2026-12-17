@@ -67,7 +67,7 @@ const LINK = { x: 259.5, half: 4, h: 5 };
 const EYE = { irisW: 0.29, irisH: 53, rim: 7, shade: 5.5, rest: -0.7 }; // rest: mirada (-1..1) que corresponde al dibujo; = eyeRestGaze
 
 /** Pupila de cada cara, en proporción al iris (0 = sin pupila). */
-const PUPIL = { calm: 0.42, angry: 0.34 };
+const PUPIL = { calm: 0.42, angry: 0.42 };
 
 /** px de ilustración → px de las capas exportadas */
 const U = SCALE * K;
@@ -356,11 +356,13 @@ async function buildEye(pose, rgbOut, name, file, boxSrc, pupil) {
   /** px por dentro (>0) de la elipse */
   const depth = (x, y, rx, ry, cy = el.cy) => { const d = Math.hypot((x - el.cx) / rx, (y - cy) / ry); return (1 - d) * Math.min(rx, ry); };
   // la pupila va en el centro del iris, pero nunca tan arriba que se la coma el párpado: asoma al menos 3/4
-  const pupilY = Math.max(el.cy, ly + slope * (el.cx - lx) + el.ry * pupil * 0.5);
+  // en el ojo estrecho se acorta: con la proporción del iris parecería una rendija de gato
+  const pupilRX = el.rx * pupil, pupilRY = Math.min(el.ry * pupil, pupilRX * 1.25);
+  const pupilY = Math.max(el.cy, ly + slope * (el.cx - lx) + pupilRY * 0.5);
   for (let y = Math.floor(el.cy - RY - 2); y <= el.cy + RY + 2; y++) for (let x = Math.floor(el.cx - RX - 2); x <= el.cx + RX + 2; x++) {
     const a = clamp01(depth(x, y, RX, RY) + 0.5), t = clamp01(depth(x, y, el.rx, el.ry) + 0.5), o = idx(x, y) * 4;
     if (!a) continue;
-    const p = pupil ? clamp01(depth(x, y, el.rx * pupil, el.ry * pupil, pupilY) + 0.5) : 0;
+    const p = pupil ? clamp01(depth(x, y, pupilRX, pupilRY, pupilY) + 0.5) : 0;
     for (let c = 0; c < 3; c++) sprite[o + c] = Math.round(color[c] * t * (1 - p));
     sprite[o + 3] = Math.round(a * 255);
   }
