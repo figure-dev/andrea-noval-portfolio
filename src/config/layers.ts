@@ -46,6 +46,7 @@ export interface EyeConfig {
 /** Capas por detrás de la cabeza. */
 export const backLayers: ShiftLayer[] = [
   { id: "panel", src: "layers/panel.webp", shift: [-4, 0] }, // sin desplazamiento vertical: llega justo al borde inferior
+  { id: "torso-rim", src: "layers/torso-rim.webp", shift: [0, 0] }, // reborde de la camiseta: quieto, como ella, pero detrás del pelo
 ];
 
 export const head = {

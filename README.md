@@ -35,6 +35,7 @@ Otros comandos:
 │   ├── layers/              ← CAPAS del avatar (webp con transparencia, mismo lienzo)
 │   │   ├── panel.webp       (panel morado de fondo)
 │   │   ├── torso.webp
+│   │   ├── torso-rim.webp
 │   │   ├── head.webp        (cabeza normal, con el blanco del ojo sin iris)
 │   │   ├── head-angry.webp  (misma cabeza, cara enfadada: sale al hacer clic)
 │   │   ├── iris-l.webp · iris-l-angry.webp
@@ -66,6 +67,7 @@ Otros comandos:
 ```
 .stage  (lienzo 1672×941 escalado "cover", anclado abajo-derecha)
  ├─ panel.webp         parallax lento, sentido contrario
+ ├─ torso-rim.webp     quieto, reborde de la camiseta, por detrás de la cabeza
  ├─ torso.webp         quieto, por delante de la cabeza
  └─ .head              gira (rotateY/X/Z) sobre la base del cuello
      ├─ head.webp / head-angry.webp   (se alternan al hacer clic en el avatar)

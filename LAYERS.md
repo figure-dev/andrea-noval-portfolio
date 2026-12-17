@@ -25,6 +25,7 @@ Procreate…) y sustituye los archivos. **No hay que tocar código**, solo `src/
 | `earring-l.webp` | El colgante del pendiente (eslabón + pincho). Es la única capa recortada a su tamaño, no a lienzo completo: su sitio y su punto de giro están en `src/config/avatar-earrings.json` | Va con la cabeza y se balancea como un péndulo |
 | `iris-l.webp`, `iris-r.webp` | Solo el iris de cada ojo (l = el del lado izquierdo de la imagen) | Se mueven dentro del párpado |
 | `head-angry.webp`, `iris-l-angry.webp`, `iris-r-angry.webp` | Lo mismo para la cara enfadada | Igual |
+| `torso-rim.webp` | Reborde lila de la camiseta, por detrás de la cabeza | Quieta |
 | `torso.webp`   | Camiseta y hombros, por delante del cuello | Quieta |
 
 ### Capas opcionales para más profundidad (recomendado)

@@ -6,7 +6,7 @@
  *
  *   node scripts/make_avatar_layers.mjs [carpeta-debug]
  *
- * Salida en public/layers/: head.webp, head-angry.webp, torso.webp, iris-{l,r}.webp, iris-{l,r}-angry.webp y
+ * Salida en public/layers/: head.webp, head-angry.webp, torso.webp, torso-rim.webp, iris-{l,r}.webp, iris-{l,r}-angry.webp y
  * earring-l.webp (el colgante, recortado a su tamaño: se balancea aparte de la cabeza);
  * public/avatar-static.webp (el avatar entero en una imagen fija, para la sección de contacto);
  * src/config/avatar-eyes.json (párpados y recorrido de los iris de cada cara) y src/config/avatar-earrings.json (sitio
@@ -55,8 +55,12 @@ const REGIONS = {
   torso: [[40, 900], [40, 830], [150, 745], [200, 739], [260, 719], [285, 711], [305, 705], [327, 695], [324, 712], [330, 720], [370, 740], [410, 753], [445, 758], [475, 749], [488, 732], [496, 716], [503, 700], [507, 690], [503, 671], [540, 673], [600, 666], [690, 655], [820, 780], [820, 900]],
   // lo que se pinta de la cabeza por debajo del escote (escondido tras la camiseta): piel y, a los lados, línea negra
   neckSkin: [[319, 722], [326, 722], [345, 733], [370, 744], [410, 757], [445, 762], [475, 753], [490, 735], [499, 716], [501, 706], [506, 706], [504, 735], [490, 775], [450, 795], [400, 790], [345, 765], [322, 740]],
-  neckLine: [[285, 700], [345, 690], [345, 750], [285, 735]],
-  neckLineR: [[490, 665], [530, 665], [530, 720], [490, 725]],
+  neckLine: [[314, 700], [345, 690], [345, 750], [318, 735]],
+  neckLineR: [[490, 665], [511, 665], [511, 720], [490, 725]],
+  // fondo del hueco entre el último mechón y el hombro: se cierra en negro, si no al girar asoma una mota lila suelta
+  gapEnd: [[302, 705], [317, 704], [304, 713], [326, 714], [326, 694], [312, 697]],
+  // línea del hombro bajo ese hueco: es camiseta aunque sea tan fina como una punta de pelo
+  shoulderLine: [[284, 715], [325, 701], [325, 745], [284, 745]],
   skinSample: [[380, 715], [430, 745]],
   eyes: { "iris-l": [[330, 335], [512, 465]], "iris-r": [[552, 380], [670, 490]] },
   // Colgante (eslabón + pincho, lo que cuelga del aro). El borde de ARRIBA de la caja es la línea de corte, justo bajo
@@ -280,14 +284,16 @@ async function layer(mask, rgb) {
 const torsoPoly = await polyMask(REGIONS.torso.map(C));
 const neckSkin = await polyMask(REGIONS.neckSkin.map(C));
 const neckLine = await polyMask(REGIONS.neckLine.map(C), REGIONS.neckLineR.map(C));
+const gapEnd = await polyMask(REGIONS.gapEnd.map(C));
+const shoulderLine = await polyMask(REGIONS.shoulderLine.map(C));
 
 /** Cabeza: todo lo que no es camiseta, más el trozo de cuello que queda escondido detrás de ella. */
 async function headLayer(pose, rgb) {
   const [[x0, y0], [x1, y1]] = REGIONS.skinSample.map(C), ids = [];
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) ids.push(idx(x, y));
   const skin = medianColor(pose.rgb, ids), out = await paintRim(pose.body, rgb);
-  const own = and(pose.body, or(not(torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 1 : 0))));
-  const line = and(and(neckLine, torsoMask), not(own)), tint = await soft(neckSkin, 0.8);
+  const own = headMask(pose);
+  const line = or(and(and(neckLine, torsoMask), not(own)), gapEnd), tint = await soft(neckSkin, 0.8);
   for (let i = 0; i < N; i++) {
     for (let c = 0; c < 3; c++) {
       if (line[i]) out[i * 3 + c] = 0;
@@ -299,7 +305,14 @@ async function headLayer(pose, rgb) {
 
 /** Silueta de la camiseta (siempre la de la cara normal). Por debajo de `limit` la piel es el brazo, que va con ella. */
 const limit = C([0, 775])[1] * W;
-const shirtMask = (pose) => and(and(pose.body, torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 0 : 1)));
+const shirtRegion = (pose) => and(and(pose.body, torsoPoly), pose.skin.map((v, i) => (v && i < limit ? 0 : 1)));
+
+/** Cabeza: lo que no es camiseta, más las puntas finas del pelo que se cuelan en su zona (las que no aguantan una apertura). */
+const headMask = (pose) => {
+  const shirt = shirtRegion(pose);
+  return largestComponent(and(pose.body, not(and(shirt, or(shoulderLine, morph(morph(shirt, -4), 5))))));
+};
+const shirtMask = (pose) => and(shirtRegion(pose), not(headMask(pose)));
 
 // ------------------------------------------------------------------ ojos
 function convexHull(pts) {
@@ -557,9 +570,11 @@ for (const p of Object.values(poses)) p.body = withoutRim(p);
 const torsoMask = shirtMask(poses.calm);
 await toWebp(await headLayer(poses.calm, rgbs.calm), "head.webp");
 await toWebp(await headLayer(poses.angry, rgbs.angry), "head-angry.webp");
-// el reborde de la camiseta solo va por fuera: donde toca cuello o pelo no hay
-const torsoRim = and(await withRim(torsoMask), not(poses.calm.body));
-await toWebp(await layer(or(torsoMask, torsoRim), await paintRim(poses.calm.body, poses.calm.rgb)), "torso.webp");
+// el borde del escote trae mezclado algo de piel: se deja en negro para que no asome un hilo naranja al girar
+const collar = morph(poses.calm.skin.map((v, i) => (v && i < limit ? 1 : 0)), 4);
+await toWebp(await layer(torsoMask, poses.calm.rgb.map((v, i) => (collar[(i / 3) | 0] ? 0 : v))), "torso.webp");
+// su reborde va en otra capa, DETRÁS de la cabeza: así las puntas del pelo siempre le caen por encima
+await toWebp(await layer(and(await withRim(torsoMask), not(morph(neckSkin, 8))), new Uint8Array(N * 3).map((_, i) => ACCENT[i % 3])), "torso-rim.webp");
 console.log("Capas generadas en", OUT);
 
 // ---- avatar fijo (cabeza + iris en su sitio + pendiente + camiseta): se usa en la sección de contacto
@@ -572,7 +587,7 @@ for (const [p, list] of Object.entries(eyes)) {
     irisLayers[p].push({ input: await sharp(path.join(OUT, e.file)).composite([{ input: Buffer.from(clip), blend: "dest-in" }]).png().toBuffer() });
   }
 }
-const stack = (p) => [L(p === "calm" ? "head.webp" : "head-angry.webp"), ...irisLayers[p], ...earringLayers, L("torso.webp")];
+const stack = (p) => [L("torso-rim.webp"), L(p === "calm" ? "head.webp" : "head-angry.webp"), ...irisLayers[p], ...earringLayers, L("torso.webp")];
 {
   const full = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(stack("calm")).png().toBuffer();
   const [x0, y0] = C([40, 0]), [x1] = C([800, 0]);
