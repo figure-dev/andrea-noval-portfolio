@@ -66,6 +66,9 @@ const LINK = { x: 259.5, half: 4, h: 5 };
 /** Ojos (px de ilustración): medio ancho del iris (en proporción al ancho del ojo), medio alto, línea negra del iris y franja de sombra que deja el párpado sobre el blanco. */
 const EYE = { irisW: 0.29, irisH: 53, rim: 7, shade: 5.5, rest: -0.7 }; // rest: mirada (-1..1) que corresponde al dibujo; = eyeRestGaze
 
+/** Pupila de cada cara, en proporción al iris (0 = sin pupila). */
+const PUPIL = { calm: 0.42, angry: 0.34 };
+
 /** px de ilustración → px de las capas exportadas */
 const U = SCALE * K;
 const C = ([x, y]) => [Math.round((PLACE.x + x * SCALE) * K), Math.round((PLACE.y + y * SCALE) * K)];
@@ -304,7 +307,7 @@ function fitCenter(pts, rx, ry) {
  * Un ojo de una cara: deja en `rgbOut` el blanco limpio (sin iris, con la sombra del párpado de lado a lado), guarda el
  * iris como imagen aparte y devuelve el párpado y el recorrido del iris.
  */
-async function buildEye(pose, rgbOut, name, file, boxSrc) {
+async function buildEye(pose, rgbOut, name, file, boxSrc, pupil) {
   const box = boxMask(boxSrc);
   const eyeish = and(box, or(pose.sclera, pose.blue));
   // la línea negra del iris separa blanco y azul: se agrupan con una dilatación antes de elegir la mancha
@@ -351,11 +354,14 @@ async function buildEye(pose, rgbOut, name, file, boxSrc) {
   const el = fitCenter(edge, (hx1 - hx0) * EYE.irisW, EYE.irisH * U), color = medianColor(pose.rgb, blueIds), rim = EYE.rim * U;
   const RX = el.rx + rim, RY = el.ry + rim, sprite = new Uint8Array(N * 4);
   /** px por dentro (>0) de la elipse */
-  const depth = (x, y, rx, ry) => { const d = Math.hypot((x - el.cx) / rx, (y - el.cy) / ry); return (1 - d) * Math.min(rx, ry); };
+  const depth = (x, y, rx, ry, cy = el.cy) => { const d = Math.hypot((x - el.cx) / rx, (y - cy) / ry); return (1 - d) * Math.min(rx, ry); };
+  // la pupila va en el centro del iris, pero nunca tan arriba que se la coma el párpado: asoma al menos 3/4
+  const pupilY = Math.max(el.cy, ly + slope * (el.cx - lx) + el.ry * pupil * 0.5);
   for (let y = Math.floor(el.cy - RY - 2); y <= el.cy + RY + 2; y++) for (let x = Math.floor(el.cx - RX - 2); x <= el.cx + RX + 2; x++) {
     const a = clamp01(depth(x, y, RX, RY) + 0.5), t = clamp01(depth(x, y, el.rx, el.ry) + 0.5), o = idx(x, y) * 4;
     if (!a) continue;
-    for (let c = 0; c < 3; c++) sprite[o + c] = Math.round(color[c] * t);
+    const p = pupil ? clamp01(depth(x, y, el.rx * pupil, el.ry * pupil, pupilY) + 0.5) : 0;
+    for (let c = 0; c < 3; c++) sprite[o + c] = Math.round(color[c] * t * (1 - p));
     sprite[o + 3] = Math.round(a * 255);
   }
   await toWebp(sprite, file);
@@ -447,7 +453,7 @@ for (const [pose, cfg] of Object.entries(POSES)) {
   poses[pose] = await buildPose(cfg);
   rgbs[pose] = Uint8Array.from(poses[pose].rgb);
   eyes[pose] = [];
-  for (const [name, box] of Object.entries(REGIONS.eyes)) eyes[pose].push(await buildEye(poses[pose], rgbs[pose], name, `${name}${pose === "angry" ? "-angry" : ""}.webp`, box));
+  for (const [name, box] of Object.entries(REGIONS.eyes)) eyes[pose].push(await buildEye(poses[pose], rgbs[pose], name, `${name}${pose === "angry" ? "-angry" : ""}.webp`, box, PUPIL[pose]));
 }
 const torsoMask = shirtMask(poses.calm);
 writeFileSync(EYES_JSON, JSON.stringify(Object.fromEntries(Object.entries(eyes).map(([p, list]) => [p, Object.fromEntries(list.map((e) => [e.id, e.data]))])), null, 2) + "\n");

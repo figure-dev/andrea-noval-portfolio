@@ -73,7 +73,7 @@ node scripts/make_avatar_layers.mjs
   escote y así no se ve la unión al girar.
 - `iris-l.webp`, `iris-r.webp` y `iris-l-angry.webp`, `iris-r-angry.webp`: los iris de cada cara. Se redibujan
   enteros (en la ilustración los tapa el párpado) con el color y la posición del dibujo. Tamaño: `EYE.irisW` e
-  `EYE.irisH`.
+  `EYE.irisH`. Pupila: `PUPIL` (0 = sin pupila).
 - `earring-l.webp`: el colgante del pendiente, recortado dentro de la caja `REGIONS.earrings` (el borde de arriba de la
   caja es el punto del que cuelga).
 - `public/avatar-static.webp`: el avatar fijo de la sección de contacto.
