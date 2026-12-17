@@ -137,6 +137,8 @@ export function initHeroParallax(root: HTMLElement): void {
   let prevT = 0;
   let prevH: Vec | null = null;
 
+  let angrySide = -1;
+
   let raf = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -167,11 +169,15 @@ export function initHeroParallax(root: HTMLElement): void {
     }
 
     // Objetivo de los ojos: en reposo, la mirada de reojo del dibujo (eyeRestGaze); con puntero, la mirada normal;
-    // enfadado, de reojo (angry.gaze)
+    // enfadado, hacia el ratón pero siempre de reojo (angry.minSide)
     const isAngry = stage.classList.contains("is-angry");
+    // Lado hacia el que mira enfadado. El margen entre los dos umbrales evita que los ojos salten de un lado a otro
+    // cuando el ratón está justo en medio. Sin ratón, hacia la izquierda, como en el dibujo.
+    if (idle || g.x < 0.08) angrySide = -1;
+    else if (g.x > 0.22) angrySide = 1;
     const ge: Vec =
       isAngry && !forcedGaze
-        ? { x: angryCfg.gaze[0] + g.x * angryCfg.follow, y: angryCfg.gaze[1] + g.y * angryCfg.follow }
+        ? { x: angrySide * (angryCfg.minSide + (1 - angryCfg.minSide) * clamp(g.x * angrySide, 0, 1)), y: g.y }
         : !forcedGaze && (reduceMotion || idle)
         ? {
             x: Math.min(1.05, g.x - rest.x + eyeRestGaze[0]),
