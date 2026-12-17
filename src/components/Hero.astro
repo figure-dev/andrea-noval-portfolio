@@ -150,9 +150,9 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
     </div>
 
     <p class="tagline" aria-label="developing things (or being developed by 'em)">
-      <span class="tagline__line" style="--n: 17">developing things</span>
-      <!-- --n = nº de caracteres de la línea (27): si se queda corto, el ancho final recorta el cursor "_" -->
-      <span class="tagline__line tagline__line--2" style="--n: 27">(or being developed by ’em)<span class="tagline__cursor">_</span></span>
+      <!-- --n = nº de caracteres de la línea: solo marca el ritmo de la animación (una letra por paso) -->
+      <span class="tagline__line"><span class="tagline__type" style="--n: 17">developing things</span></span>
+      <span class="tagline__line tagline__line--2"><span class="tagline__type" style="--n: 27">(or being developed by ’em)</span><span class="tagline__cursor">_</span></span>
     </p>
   </div>
 
@@ -478,18 +478,22 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
   }
   .tagline__line {
     display: block;
-    width: 0;
-    overflow: hidden;
     white-space: nowrap;
+  }
+  /* Se descubre de izquierda a derecha en % de su propio ancho: no depende de medir letras, así que nunca corta el final */
+  .tagline__type {
+    display: inline-block;
+    clip-path: inset(0 100% 0 0);
     animation: type 1.1s 1s steps(var(--n)) forwards;
   }
-  .tagline__line--2 {
+  .tagline__line--2 .tagline__type {
     animation-delay: 2.2s;
     animation-duration: 1.5s;
   }
   .tagline__cursor {
     display: inline-block;
-    animation: blink 1s steps(1) infinite;
+    /* aparece cuando termina de escribirse la segunda línea (2.2s + 1.5s) */
+    animation: cursor-in 3.7s step-end backwards, blink 1s steps(1) infinite;
     margin-left: 0.6ch;
   }
 
@@ -544,8 +548,12 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
   }
   @keyframes type {
     to {
-      /* +2ch: hueco para el cursor "_" de la última línea (0.6ch de margen + 1ch + holgura) */
-      width: calc(var(--n) * 1ch + 2ch);
+      clip-path: inset(0);
+    }
+  }
+  @keyframes cursor-in {
+    from {
+      visibility: hidden;
     }
   }
   @keyframes rise {
@@ -631,14 +639,14 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
     .poke,
     .name span,
     .orbit ellipse,
-    .tagline__line {
+    .tagline__type {
       animation: none;
     }
     .orbit ellipse {
       stroke-dashoffset: 0;
     }
-    .tagline__line {
-      width: auto;
+    .tagline__type {
+      clip-path: none;
     }
     .logo__cursor,
     .tagline__cursor {
