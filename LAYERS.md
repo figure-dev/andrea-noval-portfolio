@@ -69,6 +69,7 @@ node scripts/make_avatar_layers.mjs
 ```
 
 - `head.webp` y `head-angry.webp`: las dos cabezas, con el blanco del ojo liso (sin iris) y sin el colgante.
+- El piercing de la nariz lo dibuja el script sobre las dos cabezas: sitio y tamaño en `NOSE_RING` (`null` lo quita).
 - `torso.webp`: la camiseta (de la cara normal). Va **por delante** de la cabeza: el cuello se mete por dentro del
   escote y así no se ve la unión al girar.
 - `iris-l.webp`, `iris-r.webp` y `iris-l-angry.webp`, `iris-r-angry.webp`: los iris de cada cara. Se redibujan
