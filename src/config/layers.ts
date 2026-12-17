@@ -26,7 +26,9 @@ export interface ShiftLayer {
 
 export interface EyeConfig {
   id: string;
-  /** Sprite del iris (lienzo completo, transparente salvo el iris). Sale de la lámina de ojos. */
+  /** Con qué cara se ve este ojo. */
+  pose: "calm" | "angry";
+  /** Sprite del iris (lienzo completo, transparente salvo el iris). */
   src: string;
   /** Contorno del párpado: el iris solo se ve dentro de este polígono. */
   lid: readonly Point[];
@@ -44,7 +46,6 @@ export interface EyeConfig {
 /** Capas por detrás de la cabeza. */
 export const backLayers: ShiftLayer[] = [
   { id: "panel", src: "layers/panel.webp", shift: [-4, 0] }, // sin desplazamiento vertical: llega justo al borde inferior
-  { id: "torso", src: "layers/torso.webp", shift: [0, 0] }, // quieto: la cabeza gira sobre el cuello sin despegarse
 ];
 
 export const head = {
@@ -52,9 +53,9 @@ export const head = {
   /** Misma cabeza con la cara enfadada (se alterna con `src` al hacer clic en el avatar). */
   angrySrc: "layers/head-angry.webp",
   /** Punto sobre el que gira la cabeza (base del cuello). */
-  pivot: [1084, 824] as Point,
+  pivot: [1168, 797] as Point,
   /** Centro aproximado de la cara: sirve para calcular hacia dónde mira. */
-  faceCenter: [1200, 455] as Point,
+  faceCenter: [1204, 463] as Point,
   /**
    * Mirada "de reposo": la que corresponde a la pose DIBUJADA (cabeza girada un poco a la derecha y hacia abajo).
    * Rango de la mirada: -1 (izquierda/arriba) … 1 (derecha/abajo). Con la mirada = reposo no se aplica
@@ -74,15 +75,21 @@ export const head = {
 /** Mirada de los ojos en reposo (-1 izquierda … 1 derecha): de reojo hacia el nombre, como en el dibujo. */
 export const eyeRestGaze = [-0.7, 0] as const;
 
-/** lid, range, travelY y slope los genera scripts/make_avatar_layers.mjs (avatar-eyes.json): no hace falta copiarlos a mano. */
-export const eyes: EyeConfig[] = (["iris-l", "iris-r"] as const).map((id) => ({
-  id,
-  src: `layers/${id}.webp`,
-  range: eyeData[id].range as unknown as readonly [number, number],
-  travelY: eyeData[id].travelY,
-  slope: eyeData[id].slope,
-  lid: eyeData[id].lid as unknown as readonly Point[],
-}));
+/**
+ * Cada cara tiene sus propios ojos (en la enfadada están un poco más abajo): se ven unos u otros según `pose`.
+ * lid, range, travelY y slope los genera scripts/make_avatar_layers.mjs (avatar-eyes.json): no hace falta copiarlos a mano.
+ */
+export const eyes: EyeConfig[] = (["calm", "angry"] as const).flatMap((pose) =>
+  (["iris-l", "iris-r"] as const).map((id) => ({
+    id,
+    pose,
+    src: `layers/${id}${pose === "angry" ? "-angry" : ""}.webp`,
+    range: eyeData[pose][id].range as unknown as readonly [number, number],
+    travelY: eyeData[pose][id].travelY,
+    slope: eyeData[pose][id].slope,
+    lid: eyeData[pose][id].lid as unknown as readonly Point[],
+  })),
+);
 
 export interface EarringConfig {
   id: string;
@@ -92,7 +99,7 @@ export interface EarringConfig {
   box: readonly [number, number, number, number];
   /** Punto del que cuelga (px de lienzo): gira sobre él. */
   pivot: Point;
-  /** Multiplica la frecuencia del balanceo: con valores distintos los dos pendientes no se mueven a la vez. */
+  /** Multiplica la frecuencia del balanceo: con valores distintos, si hay varios, no se mueven a la vez. */
   speed: number;
 }
 
@@ -114,7 +121,6 @@ export const earrings = {
   items: (
     [
       ["earring-l", 1],
-      ["earring-r", 1.13],
     ] as const
   ).map(
     ([id, speed]): EarringConfig => ({
@@ -138,9 +144,9 @@ export interface HairStrand {
   width: number;
 }
 
-/** Punto de la ilustración original (1254 × 1254) → px de lienzo. Mismos SCALE y PLACE que make_avatar_layers.mjs. */
-const ill = (x: number, y: number): Point => [Math.round((686 + x * 0.71) * 10) / 10, Math.round((50 + y * 0.71) * 10) / 10];
-const strand = (id: string, root: Point, tip: Point, width: number): HairStrand => ({ id, root, tip, width: Math.round(width * 0.71) });
+/** Punto de la ilustración (cara normal de avatar-sheet.png, 887 × 887) → px de lienzo. Mismos SCALE y PLACE que make_avatar_layers.mjs. */
+const ill = (x: number, y: number): Point => [Math.round((730 + x * 1.03) * 10) / 10, Math.round((30 + y * 1.03) * 10) / 10];
+const strand = (id: string, root: Point, tip: Point, width: number): HairStrand => ({ id, root, tip, width: Math.round(width * 1.03) });
 
 /**
  * Pelo: las puntas de la melena se balancean cuando la cabeza se mueve (src/scripts/hair-warp.ts). Con `?debug` en
@@ -164,24 +170,22 @@ export const hair = {
     // lado izquierdo de la imagen, de arriba abajo
     // (la raíz va bien metida en la melena: así se mueve el mechón entero y no solo el reborde de la punta)
     // (el ancho es grande a propósito: cada mechón arrastra un buen trozo de melena y se apaga muy poco a poco)
-    // l-1 lleva las DOS puntas de encima de la oreja como un solo mechón: por separado, tan juntas y cada una a su
-    // ritmo, se movían una contra otra y quedaba raro.
-    strand("l-1", ill(228, 438), ill(178, 578), 110),
-    strand("t-2", ill(429, 123), ill(311, 48), 110), // (arriba a la izquierda)
-    strand("l-3", ill(315, 661), ill(155, 645), 110),
-    strand("l-4", ill(312, 716), ill(187, 740), 110),
-    strand("l-5", ill(309, 736), ill(258, 840), 100),
-    strand("l-6", ill(383, 878), ill(241, 884), 110),
-    strand("l-7", ill(434, 937), ill(303, 972), 110),
-    strand("l-8", ill(464, 982), ill(359, 1018), 110),
+    strand("l-1", ill(225, 215), ill(135, 137), 75),
+    strand("t-2", ill(385, 45), ill(212, 86), 70), // (la punta larga de arriba a la izquierda)
+    strand("l-3", ill(200, 290), ill(88, 350), 75),
+    strand("l-4", ill(205, 360), ill(125, 440), 70),
+    strand("l-5", ill(205, 520), ill(110, 503), 70),
+    strand("l-6", ill(225, 545), ill(137, 593), 70),
+    strand("l-7", ill(275, 590), ill(163, 627), 75),
+    strand("l-8", ill(315, 630), ill(224, 688), 75),
     // lado derecho
-    strand("r-1", ill(1042, 296), ill(1130, 440), 120),
-    strand("r-2", ill(1017, 416), ill(1052, 560), 110),
-    strand("r-3", ill(966, 556), ill(1028, 615), 100),
-    strand("r-4", ill(927, 648), ill(1025, 678), 100),
-    strand("r-5", ill(788, 922), ill(885, 912), 100),
+    strand("r-1", ill(705, 170), ill(786, 318), 85),
+    strand("r-2", ill(700, 285), ill(780, 374), 75),
+    strand("r-3", ill(690, 340), ill(704, 446), 70),
+    strand("r-4", ill(470, 630), ill(568, 644), 65),
     // arriba
-    strand("t-1", ill(810, 180), ill(750, 5), 130),
+    strand("t-1", ill(520, 130), ill(517, 12), 95),
+    strand("t-3", ill(665, 185), ill(722, 90), 75),
   ] as HairStrand[],
 };
 
@@ -190,7 +194,7 @@ export const angry = {
   /** Cuánto dura el enfado (ms). */
   duration: 2600,
   /** Zona clicable (px de lienzo): elipse inscrita en este rectángulo, sobre la cabeza. */
-  hit: { x: 790, y: 55, w: 700, h: 700 },
+  hit: { x: 815, y: 40, w: 735, h: 640 },
   /**
    * Dónde va el cartelito "no tocar" en escritorio (px de lienzo): a la derecha de la cabeza y a media altura, que es
    * la zona del lienzo que nunca se recorta. Se ancla por su borde DERECHO (`right` = hueco hasta el borde del
@@ -199,7 +203,9 @@ export const angry = {
   hint: { right: 14, y: 470 },
 };
 
-/** Capas por delante de la cabeza (p. ej. flequillo suelto). Vacío por ahora. */
+/** Capas por delante de la cabeza (la camiseta; también valdría un flequillo suelto). */
 export const frontLayers: ShiftLayer[] = [
+  // quieta y por delante de la cabeza: el cuello se mete por dentro del escote y al girar no se ve la unión
+  { id: "torso", src: "layers/torso.webp", shift: [0, 0] },
   // { id: "hair-front", src: "layers/hair-front.webp", shift: [18, 10] },
 ];

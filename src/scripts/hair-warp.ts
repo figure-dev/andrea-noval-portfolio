@@ -112,7 +112,8 @@ export async function initHairWarp(
   const textures = [texture(calm), texture(angry)];
   if (gl.getError() !== gl.NO_ERROR) return null;
 
-  // Máscara de piel (a 1/4 de tamaño): protege cara, oreja y cuello. Se saca de la propia imagen por el color y se
+  // Máscara de piel (a 1/4 de tamaño): protege cara, oreja, cuello, ojos y aros. Hay una por cara, porque
+  // la enfadada no coincide al milímetro. Se saca de la propia imagen por el color y se
   // difumina mucho, para que la deformación se apague poco a poco al acercarse a la piel.
   const mw = Math.round(CANVAS.w / 4);
   const mh = Math.round(CANVAS.h / 4);
@@ -121,41 +122,49 @@ export async function initHairWarp(
   small.height = mh;
   const ctx = small.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
-  ctx.drawImage(calm, 0, 0, mw, mh);
-  const px = ctx.getImageData(0, 0, mw, mh).data;
-  let a = new Float32Array(mw * mh);
-  let b = new Float32Array(mw * mh);
-  for (let i = 0; i < mw * mh; i++) {
-    const r = px[i * 4], g = px[i * 4 + 1], bl = px[i * 4 + 2];
-    a[i] = px[i * 4 + 3] > 128 && r > 140 && r > g && g > 70 && r - bl > 35 ? 1 : 0;
-  }
-  const R = 7; // radio del difuminado (px de la máscara = 28 px de lienzo), tres pasadas
-  for (let pass = 0; pass < 6; pass++) {
-    const horizontal = pass % 2 === 0;
-    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
-      let sum = 0;
-      for (let k = -R; k <= R; k++) {
-        const xx = horizontal ? Math.min(mw - 1, Math.max(0, x + k)) : x;
-        const yy = horizontal ? y : Math.min(mh - 1, Math.max(0, y + k));
-        sum += a[yy * mw + xx];
-      }
-      b[y * mw + x] = sum / (2 * R + 1);
+  const skinMask = (img: HTMLImageElement) => {
+    ctx.clearRect(0, 0, mw, mh);
+    ctx.drawImage(img, 0, 0, mw, mh);
+    const px = ctx.getImageData(0, 0, mw, mh).data;
+    let a = new Float32Array(mw * mh);
+    let b = new Float32Array(mw * mh);
+    for (let i = 0; i < mw * mh; i++) {
+      const r = px[i * 4], g = px[i * 4 + 1], bl = px[i * 4 + 2];
+      const skin = r > 140 && r > g && g > 70 && r - bl > 35;
+      const light = Math.min(r, g, bl) > 110; // blanco del ojo, dientes y metal
+      a[i] = px[i * 4 + 3] > 128 && (skin || light) ? 1 : 0;
     }
-    [a, b] = [b, a];
-  }
-  const maskPx = new Uint8Array(mw * mh);
-  for (let i = 0; i < mw * mh; i++) {
-    const t = Math.min(1, Math.max(0, (a[i] - 0.02) / 0.4)); // en el borde de la piel ya protege del todo
-    maskPx[i] = Math.round(t * t * (3 - 2 * t) * 255);
-  }
+    const R = 7; // radio del difuminado (px de la máscara = 28 px de lienzo), tres pasadas
+    for (let pass = 0; pass < 6; pass++) {
+      const horizontal = pass % 2 === 0;
+      for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+        let sum = 0;
+        for (let k = -R; k <= R; k++) {
+          const xx = horizontal ? Math.min(mw - 1, Math.max(0, x + k)) : x;
+          const yy = horizontal ? y : Math.min(mh - 1, Math.max(0, y + k));
+          sum += a[yy * mw + xx];
+        }
+        b[y * mw + x] = sum / (2 * R + 1);
+      }
+      [a, b] = [b, a];
+    }
+    const maskPx = new Uint8Array(mw * mh);
+    for (let i = 0; i < mw * mh; i++) {
+      const t = Math.min(1, Math.max(0, (a[i] - 0.02) / 0.4)); // en el borde de la piel ya protege del todo
+      maskPx[i] = Math.round(t * t * (3 - 2 * t) * 255);
+    }
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mw, mh, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, maskPx);
+    return t;
+  };
   gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mw, mh, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, maskPx);
+  const masks = [skinMask(calm), skinMask(angry)];
   gl.activeTexture(gl.TEXTURE0);
   if (gl.getError() !== gl.NO_ERROR) return null;
 
@@ -203,6 +212,9 @@ export async function initHairWarp(
       for (let i = 0; i < N; i++) last[i] = shape[i * 2 + 1];
       dirty = false;
       lastAngry = angryNow;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, masks[angryNow ? 1 : 0]);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, textures[angryNow ? 1 : 0]);
       gl.uniform2fv(shapeLoc, shape);
       gl.clearColor(0, 0, 0, 0);

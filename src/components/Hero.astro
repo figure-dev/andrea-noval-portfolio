@@ -80,7 +80,7 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
       <!-- Iris: se mueven dentro del párpado (clip-path) sobre el blanco del ojo de la cabeza -->
       {
         eyes.map((e) => (
-          <div class="eye" style={`clip-path: ${toClip(e.lid)}; -webkit-clip-path: ${toClip(e.lid)};`}>
+          <div class={`eye eye--${e.pose}`} style={`clip-path: ${toClip(e.lid)}; -webkit-clip-path: ${toClip(e.lid)};`}>
             <img
               class="layer iris"
               src={url(e.src)}
@@ -272,6 +272,15 @@ const checkers = [checker(0, 872, 4, 4, 20.5), checker(1591, 670, 4, 3, 20)];
   /* Enfado: mientras .stage tiene .is-angry se ve la cabeza enfadada (sigue moviéndose con el ratón) */
   .head__angry {
     opacity: 0;
+  }
+  .eye--angry {
+    visibility: hidden;
+  }
+  .stage.is-angry .eye--angry {
+    visibility: visible;
+  }
+  .stage.is-angry .eye--calm {
+    visibility: hidden;
   }
   .stage.is-angry .head__angry {
     opacity: 1;

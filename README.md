@@ -37,11 +37,12 @@ Otros comandos:
 │   │   ├── torso.webp
 │   │   ├── head.webp        (cabeza normal, con el blanco del ojo sin iris)
 │   │   ├── head-angry.webp  (misma cabeza, cara enfadada: sale al hacer clic)
-│   │   ├── iris-l.webp
-│   │   └── iris-r.webp
+│   │   ├── iris-l.webp · iris-l-angry.webp
+│   │   ├── iris-r.webp · iris-r-angry.webp
+│   │   └── earring-l.webp  (colgante del pendiente)
 │   └── favicon.svg
 ├── scripts/                 ← generadores de capas (Node + sharp)
-│   ├── make_avatar_layers.mjs   (cabezas, torso e iris a partir de los avatar-*.png)
+│   ├── make_avatar_layers.mjs   (cabezas, torso e iris a partir de avatar-sheet.png)
 │   └── make_panel.mjs           (panel morado de fondo)
 ├── src/
 │   ├── config/layers.ts     ← manifiesto de capas: rutas, pivote, intensidades, enfado
@@ -54,7 +55,7 @@ Otros comandos:
 │   ├── layouts/Base.astro
 │   ├── pages/index.astro
 │   └── styles/global.css    ← colores, tipografías, grano
-├── avatar-calm.png · avatar-angry.png · avatar-eyes-sheet.png  ← ilustraciones de origen
+├── avatar-sheet.png         ← ilustración de origen (cara normal + enfadada)
 ├── reference-sketch.png     ← boceto original de la portada
 ├── LAYERS.md                ← cómo regenerar las capas y ajustar el movimiento
 └── README.md
@@ -65,7 +66,7 @@ Otros comandos:
 ```
 .stage  (lienzo 1672×941 escalado "cover", anclado abajo-derecha)
  ├─ panel.webp         parallax lento, sentido contrario
- ├─ torso.webp         quieto
+ ├─ torso.webp         quieto, por delante de la cabeza
  └─ .head              gira (rotateY/X/Z) sobre la base del cuello
      ├─ head.webp / head-angry.webp   (se alternan al hacer clic en el avatar)
      ├─ .eye  (clip-path = párpado)

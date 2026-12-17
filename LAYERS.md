@@ -21,11 +21,11 @@ Procreate…) y sustituye los archivos. **No hay que tocar código**, solo `src/
 | Archivo        | Qué contiene                                                    | Movimiento |
 |----------------|-----------------------------------------------------------------|------------|
 | `panel.webp`   | El panel morado de textura tras el personaje, **completo** (rellena la zona que tapa la cabeza) | Muy lento, en sentido contrario |
-| `torso.webp`   | Camiseta y hombros                                               | Casi nada |
 | `head.webp`    | Cabeza + pelo + orejas + aros de los pendientes + cuello. **Ojos SIN iris** (solo el blanco del ojo y los párpados/pestañas) y **sin los colgantes** de los pendientes (detrás va pintado el pelo) | Gira, se desplaza, asiente |
-| `earring-l.webp`, `earring-r.webp` | El colgante de cada pendiente (eslabón + pincho). Son las únicas capas recortadas a su tamaño, no a lienzo completo: su sitio y su punto de giro están en `src/config/avatar-earrings.json` | Van con la cabeza y se balancean como un péndulo |
-| `iris-l.webp`  | Solo el iris+pupila+brillo del ojo izquierdo (el del lado izquierdo de la imagen) | Se mueve dentro del párpado |
-| `iris-r.webp`  | Idem, ojo derecho                                                | Idem |
+| `earring-l.webp` | El colgante del pendiente (eslabón + pincho). Es la única capa recortada a su tamaño, no a lienzo completo: su sitio y su punto de giro están en `src/config/avatar-earrings.json` | Va con la cabeza y se balancea como un péndulo |
+| `iris-l.webp`, `iris-r.webp` | Solo el iris de cada ojo (l = el del lado izquierdo de la imagen) | Se mueven dentro del párpado |
+| `head-angry.webp`, `iris-l-angry.webp`, `iris-r-angry.webp` | Lo mismo para la cara enfadada | Igual |
+| `torso.webp`   | Camiseta y hombros, por delante del cuello | Quieta |
 
 ### Capas opcionales para más profundidad (recomendado)
 
@@ -61,28 +61,31 @@ La velocidad con la que cabeza y ojos siguen al ratón está en `src/scripts/her
 
 ## Regenerar las capas del avatar
 
-Las capas del personaje salen de tres imágenes:
-
-- `avatar-calm.png` y `avatar-angry.png` (1254 × 1254): la misma pose con la cara normal y la enfadada.
-- `avatar-eyes-sheet.png`: lámina con pares de ojos (3 columnas × 6 filas, fondo transparente). De ella se usa
-  solo el iris.
+Las capas del personaje salen de una sola imagen, `avatar-sheet.png`: la misma pose dos veces, a la izquierda la cara
+normal y a la derecha la enfadada.
 
 ```bash
 node scripts/make_avatar_layers.mjs
 ```
 
-- `head.webp` y `head-angry.webp`: las dos cabezas con sus ojos (párpados y pestañas del dibujo) y el blanco del ojo
-  liso, sin iris.
-- `torso.webp`: la camiseta (sale de `avatar-calm.png`).
-- `iris-l.webp` e `iris-r.webp`: el iris de la lámina (el par elegido en `IRIS.frame`: columna, fila) escalado a cada
-  ojo, con pupila redonda. Es lo que se mueve dentro del párpado. `IRIS.size` cambia su tamaño.
-- `earring-l.webp` y `earring-r.webp`: los colgantes de los pendientes, recortados de la cabeza (se detectan por su
-  color gris dentro de las cajas `REGIONS.earrings`; el borde de arriba de cada caja es el punto del que cuelgan).
-- Escribe `src/config/avatar-eyes.json` (párpados y recorrido de los iris) y `src/config/avatar-earrings.json` (sitio
-  y punto de giro de los colgantes); `layers.ts` los lee solo.
+- `head.webp` y `head-angry.webp`: las dos cabezas, con el blanco del ojo liso (sin iris) y sin el colgante.
+- `torso.webp`: la camiseta (de la cara normal). Va **por delante** de la cabeza: el cuello se mete por dentro del
+  escote y así no se ve la unión al girar.
+- `iris-l.webp`, `iris-r.webp` y `iris-l-angry.webp`, `iris-r-angry.webp`: los iris de cada cara. Se redibujan
+  enteros (en la ilustración los tapa el párpado) con el color y la posición del dibujo. Tamaño: `EYE.irisW` e
+  `EYE.irisH`.
+- `earring-l.webp`: el colgante del pendiente, recortado dentro de la caja `REGIONS.earrings` (el borde de arriba de la
+  caja es el punto del que cuelga).
+- `public/avatar-static.webp`: el avatar fijo de la sección de contacto.
+- Escribe `src/config/avatar-eyes.json` (párpados y recorrido de los iris de cada cara) y
+  `src/config/avatar-earrings.json` (sitio y punto de giro del colgante); `layers.ts` los lee solo.
 - No toca `panel.webp`: el panel morado de fondo se genera aparte con `node scripts/make_panel.mjs`.
-- Tamaño y posición del avatar: `SCALE` y `PLACE` al principio del script. Las regiones (`REGIONS`)
-  están en píxeles de la ilustración; si cambias de dibujo o de pose hay que revisarlas.
+- Tamaño y posición del avatar: `SCALE` y `PLACE` al principio del script (y los mismos números en `ill`, en
+  `layers.ts`). Las regiones (`REGIONS`) están en píxeles de la ilustración; si cambias de dibujo o de pose hay que
+  revisarlas, igual que los mechones de `hair.strands`.
+- El morado del dibujo se cambia por el lila de la web: si cambias `--accent` en `global.css`, cambia también `ACCENT` en
+  el script y vuelve a ejecutarlo.
+- Los adornos sueltos (rayitas y rayo) son `POSES.*.extras`: con una caja vacía (`[[0, 0], [0, 0]]`) desaparecen.
 
 ## Ideas para ampliar
 
