@@ -70,10 +70,16 @@ const EYE = { irisW: 0.29, irisH: 53, rim: 7, shade: 5.5, rest: -0.7 }; // rest:
 const PUPIL = { calm: 0.42, angry: 0.42 };
 
 /**
- * Piercing de la nariz (aro en la aleta): centro en cada cara y radio, en px de ilustración. No está en la lámina: se
- * dibuja aquí, con el mismo metal que los pendientes. `null` = sin piercing.
+ * Piercing de la nariz (nostril): centro en cada cara y radio, en px de ilustración. Cuelga del borde del orificio, con
+ * la abertura hacia la nariz. No está en la lámina: se dibuja aquí, con el mismo metal que los pendientes.
+ * `null` = sin piercing.
  */
-const NOSE_RING = { calm: [550, 479], angry: [547, 486], r: 7.5 };
+const NOSE_RING = { calm: [543, 467], angry: [553, 488], r: 5.5 };
+/**
+ * Aleta de la nariz de la cara normal. En la lámina ahí solo hay una línea y el aro quedaría flotando en la mejilla, así
+ * que se le pinta la misma sombra que ya tiene la enfadada.
+ */
+const NOSE_WING = { path: "M537 461 Q540 455.5 548 456 Q558 459 574 455 Q570 467 553.5 476.5 Q548 469 537 461Z", color: "#cf7a60" };
 
 /** px de ilustración → px de las capas exportadas */
 const U = SCALE * K;
@@ -454,15 +460,16 @@ function inpaint(pose, rgbOut, hole) {
 }
 
 // ------------------------------------------------------------------ piercing de la nariz
-/** Pinta el aro sobre la cara: una "C" abierta por la derecha, que es por donde entra en la nariz. */
-async function noseRing(rgb, [x, y], r) {
-  const at = (deg, k = 1) => [x + r * k * Math.cos((deg * Math.PI) / 180), y + r * k * Math.sin((deg * Math.PI) / 180)].map((v) => v.toFixed(2)).join(" ");
+/** Pinta el aro sobre la cara (y debajo, si se pasa, la aleta de la nariz). */
+async function noseRing(rgb, [x, y], r, wing) {
+  const at = (deg) => [x + r * Math.cos((deg * Math.PI) / 180), y + r * Math.sin((deg * Math.PI) / 180)].map((v) => v.toFixed(2)).join(" ");
   // arco en el sentido de las agujas del reloj, de a a b grados (0 = derecha, 90 = abajo)
-  const arc = (a, b, color, width, cap = "round") => `<path d="M${at(a)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="${cap}"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><g transform="scale(${K}) translate(${PLACE.x} ${PLACE.y}) scale(${SCALE})">${
-    arc(38, 312, "#000", 7.4) + arc(38, 312, "#8f8d8f", 3.6) + arc(150, 290, "#c9c7c9", 3.6, "butt") + arc(185, 250, "#fff", 2.2)
-  }</g></svg>`;
-  return new Uint8Array(await sharp(Buffer.from(rgb), { raw: { width: W, height: H, channels: 3 } }).composite([{ input: Buffer.from(svg) }]).removeAlpha().raw().toBuffer());
+  const arc = (a, b, color, width) => `<path d="M${at(a)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+  const svg = (body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><g transform="scale(${K}) translate(${PLACE.x} ${PLACE.y}) scale(${SCALE})">${body}</g></svg>`);
+  const ring = svg(arc(-5, 265, "#000", 5.6) + arc(-5, 265, "#9a989a", 2.7) + arc(80, 155, "#fff", 1.5));
+  // "darken": la sombra no tapa la línea de la nariz, que es más oscura
+  const shade = wing ? [{ input: svg(`<path d="${wing.path}" fill="${wing.color}"/>`), blend: "darken" }] : [];
+  return new Uint8Array(await sharp(Buffer.from(rgb), { raw: { width: W, height: H, channels: 3 } }).composite([...shade, { input: ring }]).removeAlpha().raw().toBuffer());
 }
 
 // ------------------------------------------------------------------ main
@@ -512,7 +519,7 @@ for (const [name, boxSrc] of Object.entries(REGIONS.earrings)) {
 }
 writeFileSync(EARRINGS_JSON, JSON.stringify(earrings, null, 2) + "\n");
 
-if (NOSE_RING) for (const p of Object.keys(POSES)) rgbs[p] = await noseRing(rgbs[p], NOSE_RING[p], NOSE_RING.r);
+if (NOSE_RING) for (const p of Object.keys(POSES)) rgbs[p] = await noseRing(rgbs[p], NOSE_RING[p], NOSE_RING.r, p === "calm" ? NOSE_WING : null);
 await toWebp(await headLayer(poses.calm, rgbs.calm), "head.webp");
 await toWebp(await headLayer(poses.angry, rgbs.angry), "head-angry.webp");
 await toWebp(await layer(torsoMask, poses.calm.rgb), "torso.webp");
